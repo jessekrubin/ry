@@ -7,6 +7,15 @@
 
 ---
 
+## v0.0.113 [unreleased]
+
+- `ryo3-http`
+  - REMOVED:
+    - `Headers.stringify()` => `ry.stringify(headers)`
+    - `Headers.from_json(data)` => `Headers(ry.parse_json(data))`
+
+---
+
 ## v0.0.112 [2026-11-25]
 
 - `ryo3-tokio-rt`
