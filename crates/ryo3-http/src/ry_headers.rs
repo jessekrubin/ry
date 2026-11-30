@@ -358,61 +358,6 @@ impl RyHeaders {
         self.to_py(py)
     }
 
-    // DEPRECATED ~ remove in v0.0.113 (`ry.stringify(headers)` does the same)
-    #[cfg(feature = "json")]
-    #[pyo3(signature = (*, fmt = false), warn(
-        message = "`Headers.stringify` is deprecated; use `ry.stringify(headers)` instead [removal: v0.0.113]",
-        category = pyo3::exceptions::PyDeprecationWarning
-    ))]
-    fn stringify(&self, fmt: bool) -> PyResult<String> {
-        use ryo3_core::macros::py_value_error;
-        let inner = self.read();
-        if fmt {
-            serde_json::to_string_pretty(&crate::serde::HttpHeaderMapRef(&inner))
-                .map_err(|e| py_value_error!("{e}"))
-        } else {
-            serde_json::to_string(&crate::serde::HttpHeaderMapRef(&inner))
-                .map_err(|e| py_value_error!("{e}"))
-        }
-    }
-
-    #[cfg(not(feature = "json"))]
-    #[expect(clippy::unused_self)]
-    #[expect(unused_variables)]
-    #[pyo3(signature = (*args, **kwargs))]
-    fn stringify(
-        &self,
-        args: &Bound<'_, PyTuple>,
-        kwargs: Option<&Bound<'_, PyDict>>,
-    ) -> PyResult<String> {
-        Err(::ryo3_core::FeatureNotEnabledError::new_err(
-            "ryo3-http: `json` feature not enabled",
-        ))
-    }
-
-    // DEPRECATED ~ remove in v0.0.113 (`Headers(ry.parse_json(data))` does the same)
-    #[cfg(feature = "json")]
-    #[staticmethod]
-    #[pyo3(warn(
-        message = "`Headers.from_json` is deprecated; use `Headers(ry.parse_json(data))` instead [removal: v0.0.113]",
-        category = pyo3::exceptions::PyDeprecationWarning
-    ))]
-    fn from_json(data: &str) -> PyResult<Self> {
-        use ryo3_core::macros::py_value_error;
-
-        serde_json::from_str::<crate::PyHttpHeaderMap>(data)
-            .map(|e| Self::from(e.0))
-            .map_err(|e| py_value_error!("{e}"))
-    }
-
-    #[cfg(not(feature = "json"))]
-    #[staticmethod]
-    fn from_json(_json: &str) -> PyResult<Self> {
-        Err(::ryo3_core::FeatureNotEnabledError::new_err(
-            "ryo3-http: `json` feature not enabled",
-        ))
-    }
-
     // ========================================================================
     // PYDANTIC
     // ========================================================================
