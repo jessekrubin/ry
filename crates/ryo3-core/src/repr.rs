@@ -32,6 +32,8 @@ impl Quote {
 /// - always escapes the chosen quote char
 /// - always escapes `\n`, `\r`, `\t`, and other ASCII control chars
 /// - if `ascii` is set, non-ascii chars are escaped (`\xHH`/`\uHHHH`/`\UHHHHHHHH`)
+/// - if `prefer_raw` is set, writes a raw str (`r'...'`) when that round-trips
+///   (no quote char, no control chars, not ending in an odd number of `\`)
 ///
 /// ```
 /// use ryo3_core::repr::{PyStrRepr, Quote};
@@ -39,12 +41,15 @@ impl Quote {
 /// assert_eq!(PyStrRepr::new("it's").to_string(), r#""it's""#);
 /// assert_eq!(PyStrRepr::new("it's").quote(Quote::Single).to_string(), r"'it\'s'");
 /// assert_eq!(PyStrRepr::new("café").ascii(true).to_string(), r#""caf\xe9""#);
+/// assert_eq!(PyStrRepr::new(r"\d+").prefer_raw(true).to_string(), r#"r"\d+""#);
+/// assert_eq!(PyStrRepr::new("a\nb").prefer_raw(true).to_string(), r#""a\nb""#);
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct PyStrRepr<'a> {
     s: &'a str,
     quote: Quote,
     ascii: bool,
+    prefer_raw: bool,
 }
 
 impl<'a> PyStrRepr<'a> {
@@ -55,6 +60,7 @@ impl<'a> PyStrRepr<'a> {
             s,
             quote: Quote::Double,
             ascii: false,
+            prefer_raw: false,
         }
     }
 
@@ -88,6 +94,42 @@ impl<'a> PyStrRepr<'a> {
         self
     }
 
+    /// write `r'...'` if raw string is round-trip-able
+    ///
+    /// REF: <https://docs.python.org/3/reference/lexical_analysis.html#string-and-bytes-literals>
+    #[inline]
+    #[must_use]
+    pub const fn prefer_raw(mut self, prefer_raw: bool) -> Self {
+        self.prefer_raw = prefer_raw;
+        self
+    }
+
+    /// Is raw-str round-trip-able?
+    ///
+    /// The cpython docs lay out the rules pretty clearly (imo) for what
+    /// a round-trippable raw string is:
+    ///
+    /// - no escapes ~ `\n`/`\t`/etc are NOT processed in a raw str, so any
+    ///   control char (incl `\n`, `\t`, DEL) can't be written raw
+    /// - no quote char ~ `\'` keeps the backslash (`r'\''` is `\'` not `'`),
+    ///   so the chosen quote char can't appear at all
+    /// - no odd number of trailing `\` ~ the last one would escape the
+    ///   closing quote (`r'\'` is invalid, `r'\\'` is fine)
+    /// - if `ascii` is set, no non-ascii chars (a raw str can't `\xHH` them)
+    ///
+    /// REF: <https://docs.python.org/3/reference/lexical_analysis.html#string-and-bytes-literals>
+    #[inline]
+    fn raw_ok(&self) -> bool {
+        let q = self.quote.as_char();
+        let trailing = self.s.len() - self.s.trim_end_matches('\\').len();
+        trailing.is_multiple_of(2)
+            && self.s.chars().all(|c| match c {
+                ' '..='~' => c != q,
+                c if c.is_ascii() => false,
+                _ => !self.ascii,
+            })
+    }
+
     #[inline]
     fn needs_escape(&self, c: char) -> bool {
         match c {
@@ -102,6 +144,12 @@ impl<'a> PyStrRepr<'a> {
 impl std::fmt::Display for PyStrRepr<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let q = self.quote.as_char();
+        if self.prefer_raw && self.raw_ok() {
+            f.write_char('r')?;
+            f.write_char(q)?;
+            f.write_str(self.s)?;
+            return f.write_char(q);
+        }
         f.write_char(q)?;
         // write runs of chars that need no escaping in one go
         let mut run_start = 0;
@@ -177,5 +225,39 @@ mod tests {
     fn test_ascii_escapes() {
         let r = PyStrRepr::new("é\u{a0}\u{200b}\u{1f600}").ascii(true);
         assert_eq!(r.to_string(), r#""\xe9\xa0\u200b\U0001f600""#);
+    }
+
+    fn raw(s: &str) -> String {
+        PyStrRepr::new(s)
+            .single_quote()
+            .prefer_raw(true)
+            .to_string()
+    }
+
+    #[test]
+    fn test_prefer_raw() {
+        assert_eq!(raw(""), "r''");
+        assert_eq!(raw(r"\d+\.\w"), r"r'\d+\.\w'");
+        assert_eq!(raw(r"C:\tz"), r"r'C:\tz'");
+        assert_eq!(raw("café"), "r'café'");
+        // even trailing `\` is fine, odd is not
+        assert_eq!(raw(r"a\\"), r"r'a\\'");
+        assert_eq!(raw(r"a\"), r"'a\\'");
+        assert_eq!(raw(r"a\\\"), r"'a\\\\\\'");
+    }
+
+    #[test]
+    fn test_prefer_raw_falls_back() {
+        // the chosen quote char
+        assert_eq!(raw("it's"), r"'it\'s'");
+        let dq = PyStrRepr::new("it's").prefer_raw(true);
+        assert_eq!(dq.to_string(), r#"r"it's""#);
+        // control chars
+        assert_eq!(raw("a\nb"), r"'a\nb'");
+        assert_eq!(raw("a\tb"), r"'a\tb'");
+        assert_eq!(raw("x\x7f"), r"'x\x7f'");
+        // non-ascii w/ `ascii`
+        let r = PyStrRepr::new(r"caf\é").prefer_raw(true).ascii(true);
+        assert_eq!(r.to_string(), r#""caf\\\xe9""#);
     }
 }

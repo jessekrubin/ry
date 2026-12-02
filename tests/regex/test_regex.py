@@ -13,6 +13,25 @@ def test_regex_repr_simple() -> None:
     assert repr(re) == r"Regex(r'\w')"
 
 
+@pytest.mark.parametrize(
+    ("pattern", "expected"),
+    [
+        (r"\d+\.\w", r"Regex(r'\d+\.\w')"),
+        ("café", "Regex(r'café')"),
+        ("it's", r"Regex('it\'s')"),
+        ("a\nb", r"Regex('a\nb')"),
+        ("a\tb", r"Regex('a\tb')"),
+        (r"a\\", r"Regex(r'a\\')"),
+        (r"\d'", r"Regex('\\d\'')"),
+        ("", "Regex(r'')"),
+    ],
+)
+def test_regex_repr_escaping(pattern: str, expected: str) -> None:
+    r = ry.Regex(pattern)
+    assert repr(r) == expected
+    assert eval(repr(r), {"Regex": ry.Regex}) == r
+
+
 class RegexOptions(t.TypedDict, total=False):
     case_insensitive: bool
     crlf: bool

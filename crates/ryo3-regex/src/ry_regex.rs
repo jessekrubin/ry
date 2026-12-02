@@ -5,8 +5,8 @@ use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 use regex::Regex;
+use ryo3_core::repr::PyStrRepr;
 
-use crate::errors::map_regex_error;
 use crate::py_regex_options::PyRegexOptions;
 
 #[pyclass(name = "Regex", frozen, immutable_type, eq)]
@@ -22,25 +22,6 @@ impl PartialEq for RyRegex {
         self.re.as_str() == other.re.as_str() && self.options == other.options
     }
 }
-
-impl TryFrom<&str> for RyRegex {
-    type Error = PyErr;
-
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
-        Regex::new(s)
-            .map(|re| Self {
-                re,
-                options: PyRegexOptions::default(),
-            })
-            .map_err(map_regex_error)
-    }
-}
-
-// impl From<Regex> for RyRegex {
-//     fn from(re: Regex) -> Self {
-//         Self { re, options: None }
-//     }
-// }
 
 #[pymethods]
 impl RyRegex {
@@ -202,7 +183,10 @@ impl borrow::Borrow<Regex> for RyRegex {
 
 impl std::fmt::Display for RyRegex {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Regex(r'{}'", self.re.as_str())?;
+        let pattern = PyStrRepr::new(self.re.as_str())
+            .single_quote()
+            .prefer_raw(true);
+        write!(f, "Regex({pattern}")?;
         self.options.write_regex_kwargs(f)?;
         write!(f, ")")
     }

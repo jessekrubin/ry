@@ -6,6 +6,8 @@
 use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
 
+use crate::errors::map_regex_error;
+
 #[expect(clippy::struct_excessive_bools)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct PyRegexOptions {
@@ -131,9 +133,7 @@ impl PyRegexOptions {
         if let Some(size_limit) = self.size_limit {
             builder = builder.size_limit(size_limit);
         }
-        builder.build().map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid regex: {e}"))
-        })
+        builder.build().map_err(map_regex_error)
     }
 
     // TODO: use for `regex::RegexSet` wrapper
