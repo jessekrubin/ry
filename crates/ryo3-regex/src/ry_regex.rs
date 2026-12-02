@@ -1,4 +1,5 @@
 use std::borrow;
+use std::hash::{Hash, Hasher};
 
 use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
@@ -104,6 +105,14 @@ impl RyRegex {
 
     fn __repr__(&self) -> String {
         format!("{self}")
+    }
+
+    // same fields as `eq`
+    fn __hash__(&self) -> u64 {
+        let mut hasher = std::hash::DefaultHasher::new();
+        self.re.as_str().hash(&mut hasher);
+        self.options.hash(&mut hasher);
+        hasher.finish()
     }
 
     /// Returns true if and only if there is a match for the regex anywhere in the haystack given.

@@ -156,4 +156,26 @@ def test_find_all_offsets_are_str_indices(text: str) -> None:
 def test_findall_deprecated() -> None:
     r = ry.Regex(r"\d+")
     with pytest.warns(DeprecationWarning, match="find_all"):
-        assert r.findall("café 42") == r.find_all("café 42")  # type: ignore[deprecated]
+        assert r.findall("café 42") == r.find_all("café 42")  # type: ignore[deprecated]  # ty: ignore[deprecated]
+
+
+class TestRegexHash:
+    def test_regex_hash(self) -> None:
+        a, b = ry.Regex(r"\d+"), ry.Regex(r"\d+")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert {a: 1}[b] == 1
+        assert len({a, b, ry.Regex(r"\w+")}) == 2
+
+    def test_regex_hash_w_options(self) -> None:
+        a = ry.Regex("a")
+        b = ry.Regex("a", case_insensitive=True)
+        assert a != b
+        assert len({a, b}) == 2
+        assert hash(b) == hash(ry.Regex("a", case_insensitive=True))
+
+    def test_regex_hash_ok_w_pickle(self) -> None:
+        r = ry.Regex("a", multi_line=True)
+        r2 = pickle.loads(pickle.dumps(r))
+        assert r2 == r
+        assert hash(r2) == hash(r)

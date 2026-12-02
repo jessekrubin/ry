@@ -41,8 +41,6 @@ impl Default for PyRegexOptions {
     }
 }
 
-
-
 impl PyRegexOptions {
     pub(crate) fn is_default(&self) -> bool {
         *self == Self::default()

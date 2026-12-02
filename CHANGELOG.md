@@ -20,6 +20,7 @@
   - deprecated (removal: v0.0.114):
     - `Regex.findall` => `Regex.find_all` (`re.findall` returns strs, this
       returned spans; too easy to mix up)
+  - `Regex.__hash__` (pattern + options, same as `==`)
 
 ---
 
