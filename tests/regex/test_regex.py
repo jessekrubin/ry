@@ -149,6 +149,11 @@ def test_find_all_offsets_are_str_indices(text: str) -> None:
     r = ry.Regex(r"[0-9b]+")
     want = [m.span() for m in re.finditer(r"[0-9b]+", text)]
     assert r.find_all(text) == want
-    assert r.findall(text) == want
     assert r.find(text) == (want[0] if want else None)
     assert [text[a:b] for a, b in r.find_all(text)] == re.findall(r"[0-9b]+", text)
+
+
+def test_findall_deprecated() -> None:
+    r = ry.Regex(r"\d+")
+    with pytest.warns(DeprecationWarning, match="find_all"):
+        assert r.findall("café 42") == r.find_all("café 42")  # type: ignore[deprecated]

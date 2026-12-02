@@ -9,7 +9,9 @@ use std::path::PathBuf;
 use ::which as which_rs;
 use pyo3::prelude::*;
 #[cfg(feature = "regex")]
-pub use which_regex::{PyArgWhichRegex, which_re};
+pub use ryo3_regex::PyRegexLike;
+#[cfg(feature = "regex")]
+pub use which_regex::which_re;
 
 #[pyfunction]
 #[pyo3(signature = (cmd, path = None))]

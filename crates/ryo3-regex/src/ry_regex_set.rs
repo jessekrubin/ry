@@ -26,20 +26,20 @@ impl From<RegexSet> for RyRegexSet {
     }
 }
 
-impl TryFrom<RegexSetBuilder> for RyRegexSet {
-    type Error = PyErr;
+// impl TryFrom<RegexSetBuilder> for RyRegexSet {
+//     type Error = PyErr;
 
-    fn try_from(rb: RegexSetBuilder) -> Result<Self, Self::Error> {
-        rb.build()
-            .map(|re| Self {
-                re,
-                options: None,
-            })
-            .map_err(|e| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid regex: {e}"))
-            })
-    }
-}
+//     fn try_from(rb: RegexSetBuilder) -> Result<Self, Self::Error> {
+//         rb.build()
+//             .map(|re| Self {
+//                 re,
+//                 options: None,
+//             })
+//             .map_err(|e| {
+//                 PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid regex: {e}"))
+//             })
+//     }
+// }
 
 #[pymethods]
 impl RyRegexSet {

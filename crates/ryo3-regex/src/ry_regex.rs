@@ -1,18 +1,19 @@
-use std::borrow::{Borrow, Cow};
+use std::borrow;
 
 use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
 use pyo3::types::PyString;
-use regex::{Regex, RegexBuilder};
+use regex::Regex;
 
+use crate::errors::map_regex_error;
 use crate::py_regex_options::PyRegexOptions;
 
 #[pyclass(name = "Regex", frozen, immutable_type, eq)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
 #[derive(Clone, Debug)]
 pub struct RyRegex {
-    pub re: Regex,
-    pub options: Option<PyRegexOptions>,
+    pub(crate) re: Regex,
+    pub(crate) options: PyRegexOptions,
 }
 
 impl PartialEq for RyRegex {
@@ -26,30 +27,19 @@ impl TryFrom<&str> for RyRegex {
 
     fn try_from(s: &str) -> Result<Self, Self::Error> {
         Regex::new(s)
-            .map(|re| Self { re, options: None })
-            .map_err(|e| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid regex: {e}"))
+            .map(|re| Self {
+                re,
+                options: PyRegexOptions::default(),
             })
+            .map_err(map_regex_error)
     }
 }
 
-impl From<Regex> for RyRegex {
-    fn from(re: Regex) -> Self {
-        Self { re, options: None }
-    }
-}
-
-impl TryFrom<RegexBuilder> for RyRegex {
-    type Error = PyErr;
-
-    fn try_from(rb: RegexBuilder) -> Result<Self, Self::Error> {
-        rb.build()
-            .map(|re| Self { re, options: None })
-            .map_err(|e| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid regex: {e}"))
-            })
-    }
-}
+// impl From<Regex> for RyRegex {
+//     fn from(re: Regex) -> Self {
+//         Self { re, options: None }
+//     }
+// }
 
 #[pymethods]
 impl RyRegex {
@@ -99,21 +89,14 @@ impl RyRegex {
         };
 
         let re = options.build_pattern(pattern)?;
-        Ok(Self {
-            re,
-            options: Some(options),
-        })
+        Ok(Self { re, options })
     }
 
     fn __getnewargs_ex__<'py>(
         &self,
         py: Python<'py>,
     ) -> PyResult<Bound<'py, pyo3::types::PyTuple>> {
-        let kwargs = if let Some(opts) = &self.options {
-            opts.as_pydict(py)?.into_bound_py_any(py)?
-        } else {
-            pyo3::types::PyDict::new(py).into_bound_py_any(py)?
-        };
+        let kwargs = self.options.as_pydict(py)?.into_bound_py_any(py)?;
 
         let args = pyo3::types::PyTuple::new(py, [self.re.as_str().into_bound_py_any(py)?])?;
         pyo3::types::PyTuple::new(py, &[args.into_bound_py_any(py)?, kwargs])
@@ -176,15 +159,20 @@ impl RyRegex {
             .collect())
     }
 
+    // DEPRECATED ~ remove in v0.0.114 (`re.findall` returns strs which is confusing af)
+    #[pyo3(warn(
+        message = "`Regex.findall` is deprecated; use `Regex.find_all` instead [removal: v0.0.114]",
+        category = pyo3::exceptions::PyDeprecationWarning
+    ))]
     fn findall(&self, haystack: &Bound<'_, PyString>) -> PyResult<Vec<(usize, usize)>> {
         self.find_all(haystack)
     }
 
-    fn replace<'py>(&self, haystack: &'py str, replacement: &str) -> Cow<'py, str> {
+    fn replace<'py>(&self, haystack: &'py str, replacement: &str) -> borrow::Cow<'py, str> {
         self.re.replace(haystack, replacement)
     }
 
-    fn replace_all<'py>(&self, haystack: &'py str, replacement: &str) -> Cow<'py, str> {
+    fn replace_all<'py>(&self, haystack: &'py str, replacement: &str) -> borrow::Cow<'py, str> {
         self.re.replace_all(haystack, replacement)
     }
 
@@ -197,7 +185,7 @@ impl RyRegex {
     }
 }
 
-impl Borrow<Regex> for RyRegex {
+impl borrow::Borrow<Regex> for RyRegex {
     fn borrow(&self) -> &Regex {
         &self.re
     }
@@ -205,13 +193,8 @@ impl Borrow<Regex> for RyRegex {
 
 impl std::fmt::Display for RyRegex {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(opts) = &self.options {
-            write!(f, "Regex(r'{}'", self.re.as_str())?;
-            opts.write_regex_kwargs(f)?;
-            write!(f, ")")
-            // }
-        } else {
-            write!(f, "Regex(r'{}')", self.re.as_str())
-        }
+        write!(f, "Regex(r'{}'", self.re.as_str())?;
+        self.options.write_regex_kwargs(f)?;
+        write!(f, ")")
     }
 }

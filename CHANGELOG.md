@@ -17,6 +17,9 @@
   - **FIX:** `Regex.find`/`Regex.find_all` return the actual python str indices
     instead of utf8 byte offsets (was wrong for non-ascii haystacks) && fix the
     type stubs (which were wrong)
+  - deprecated (removal: v0.0.114):
+    - `Regex.findall` => `Regex.find_all` (`re.findall` returns strs, this
+      returned spans; too easy to mix up)
 
 ---
 

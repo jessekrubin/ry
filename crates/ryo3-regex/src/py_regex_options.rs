@@ -7,8 +7,8 @@ use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
 
 #[expect(clippy::struct_excessive_bools)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-pub struct PyRegexOptions {
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct PyRegexOptions {
     pub(crate) case_insensitive: bool,
     pub(crate) crlf: bool,
     pub(crate) dot_matches_new_line: bool,
@@ -40,6 +40,8 @@ impl Default for PyRegexOptions {
         }
     }
 }
+
+
 
 impl PyRegexOptions {
     pub(crate) fn is_default(&self) -> bool {

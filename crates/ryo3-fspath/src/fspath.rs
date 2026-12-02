@@ -779,7 +779,7 @@ impl RyFsPath {
     #[pyo3(signature = (regex, path = None))]
     fn which_re(
         py: Python<'_>,
-        regex: ryo3_which::PyArgWhichRegex,
+        regex: ryo3_which::PyRegexLike<'_, '_>,
         path: Option<&str>,
     ) -> PyResult<Vec<Self>> {
         ryo3_which::which_re(py, regex, path)
