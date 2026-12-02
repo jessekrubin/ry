@@ -2,6 +2,7 @@ use std::borrow::{Borrow, Cow};
 
 use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
+use pyo3::types::PyString;
 use regex::{Regex, RegexBuilder};
 
 use crate::py_regex_options::PyRegexOptions;
@@ -140,18 +141,42 @@ impl RyRegex {
         self.re.is_match(haystack)
     }
 
-    fn find(&self, haystack: &str) -> Option<(usize, usize)> {
-        self.re.find(haystack).map(|m| (m.start(), m.end()))
+    fn find(&self, haystack: &Bound<'_, PyString>) -> PyResult<Option<(usize, usize)>> {
+        let s = haystack.to_str()?;
+        let Some(m) = self.re.find(s) else {
+            return Ok(None);
+        };
+        // python len is O(1); if it equals the utf8 len the str is ascii and
+        // byte offsets are already str indices
+        if haystack.len()? == s.len() {
+            return Ok(Some((m.start(), m.end())));
+        }
+        let start = s[..m.start()].chars().count();
+        Ok(Some((start, start + m.as_str().chars().count())))
     }
 
-    fn find_all(&self, haystack: &str) -> Vec<(usize, usize)> {
-        self.re
-            .find_iter(haystack)
-            .map(|m| (m.start(), m.end()))
-            .collect()
+    fn find_all(&self, haystack: &Bound<'_, PyString>) -> PyResult<Vec<(usize, usize)>> {
+        let s = haystack.to_str()?;
+        if haystack.len()? == s.len() {
+            return Ok(self.re.find_iter(s).map(|m| (m.start(), m.end())).collect());
+        }
+        // non-ascii: count chars between matches so it's one pass total
+        let mut byte_pos = 0;
+        let mut char_pos = 0;
+        Ok(self
+            .re
+            .find_iter(s)
+            .map(|m| {
+                let start = char_pos + s[byte_pos..m.start()].chars().count();
+                let end = start + m.as_str().chars().count();
+                byte_pos = m.end();
+                char_pos = end;
+                (start, end)
+            })
+            .collect())
     }
 
-    fn findall(&self, haystack: &str) -> Vec<(usize, usize)> {
+    fn findall(&self, haystack: &Bound<'_, PyString>) -> PyResult<Vec<(usize, usize)>> {
         self.find_all(haystack)
     }
 

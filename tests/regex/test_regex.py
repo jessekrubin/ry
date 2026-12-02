@@ -129,3 +129,26 @@ def test_regex_pickling(kwargs: dict[str, t.Any]) -> None:
     pickled = pickle.dumps(re)
     unpickled = pickle.loads(pickled)
     assert re == unpickled
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "plain 1 2",
+        "éb",
+        "café 42 naïve 7",
+        "日本語 x1 y22",
+        "áb3",
+        "🐍b🐍22🐍",
+    ],
+)
+def test_find_all_offsets_are_str_indices(text: str) -> None:
+    import re
+
+    r = ry.Regex(r"[0-9b]+")
+    want = [m.span() for m in re.finditer(r"[0-9b]+", text)]
+    assert r.find_all(text) == want
+    assert r.findall(text) == want
+    assert r.find(text) == (want[0] if want else None)
+    assert [text[a:b] for a, b in r.find_all(text)] == re.findall(r"[0-9b]+", text)
