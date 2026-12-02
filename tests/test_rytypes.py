@@ -49,6 +49,7 @@ _RY_TYPES: list[type] = [
     ry.Proxy,
     ry.ReadDir,
     ry.Regex,
+    ry.RegexMatch,
     ry.ReqwestError,
     ry.Response,
     ry.SignedDuration,

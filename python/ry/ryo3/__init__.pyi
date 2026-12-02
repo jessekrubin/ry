@@ -132,6 +132,7 @@ from ry.ryo3._memchr import memrchr3 as memrchr3
 from ry.ryo3._orjson import orjson_default as orjson_default
 from ry.ryo3._quick_maths import quick_maths as quick_maths
 from ry.ryo3._regex import Regex as Regex
+from ry.ryo3._regex import RegexMatch as RegexMatch
 from ry.ryo3._reqwest import BlockingClient as BlockingClient
 from ry.ryo3._reqwest import BlockingEventStream as BlockingEventStream
 from ry.ryo3._reqwest import BlockingResponse as BlockingResponse

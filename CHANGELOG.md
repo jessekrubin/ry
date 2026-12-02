@@ -17,6 +17,9 @@
   - **FIX:** `Regex.find`/`Regex.find_all` return the actual python str indices
     instead of utf8 byte offsets (was wrong for non-ascii haystacks) && fix the
     type stubs (which were wrong)
+  - `Regex.find_iter(haystack)` ~ lazy iterator (`RegexMatches`) of
+    `ry.RegexMatch` objects (`start()`/`end()`/`span()`/`as_str()`/
+    `is_empty()`); has `next`/`take`/`collect` like other ry iterators
 
 ---
 

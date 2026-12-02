@@ -6,6 +6,7 @@ use pyo3::types::PyString;
 use regex::{Regex, RegexBuilder};
 
 use crate::py_regex_options::PyRegexOptions;
+use crate::ry_regex_iter::RyRegexMatches;
 
 #[pyclass(name = "Regex", frozen, immutable_type, eq)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
@@ -178,6 +179,13 @@ impl RyRegex {
 
     fn findall(&self, haystack: &Bound<'_, PyString>) -> PyResult<Vec<(usize, usize)>> {
         self.find_all(haystack)
+    }
+
+    fn find_iter(
+        slf: &Bound<'_, Self>,
+        haystack: &Bound<'_, PyString>,
+    ) -> PyResult<RyRegexMatches> {
+        RyRegexMatches::new(slf, haystack)
     }
 
     fn replace<'py>(&self, haystack: &'py str, replacement: &str) -> Cow<'py, str> {
