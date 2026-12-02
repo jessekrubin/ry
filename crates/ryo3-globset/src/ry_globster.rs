@@ -11,6 +11,7 @@ use crate::globster::{Globster, GlobsterMatcher, Rule};
 use crate::options::{DEFAULT_BACKSLASH_ESCAPE, GlobOptions};
 use crate::py_args::VarArgs;
 use crate::{RyGlob, RyGlobSet, options};
+use ryo3_core::repr::PyStrRepr;
 
 #[derive(Clone, Debug)]
 pub(crate) enum GlobSource {
@@ -188,13 +189,13 @@ impl std::fmt::Display for RyGlobster {
             }
             match source {
                 GlobSource::Glob(glob) if glob.options == default => {
-                    write!(f, "\"{}\"", glob.pattern)?;
+                    write!(f, "{}", PyStrRepr::new(&glob.pattern))?;
                 }
                 GlobSource::Glob(glob) => {
                     write!(f, "{glob}")?;
                 }
                 GlobSource::Pattern(s) => {
-                    write!(f, "\"{s}\"")?;
+                    write!(f, "{}", PyStrRepr::new(s))?;
                 }
             }
         }

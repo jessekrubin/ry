@@ -10,6 +10,7 @@ use crate::options::{DEFAULT_BACKSLASH_ESCAPE, GlobOptions};
 use crate::py_args::VarArgs;
 use crate::ry_globster::GlobSource;
 use crate::{RyGlob, RyGlobster};
+use ryo3_core::repr::PyStrRepr;
 
 #[pyclass(name = "GlobSet", frozen, immutable_type)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
@@ -129,7 +130,7 @@ impl std::fmt::Display for RyGlobSet {
                 write!(f, ", ")?;
             }
             if glob.options == default {
-                write!(f, "\"{}\"", glob.pattern)?;
+                write!(f, "{}", PyStrRepr::new(&glob.pattern))?;
             } else {
                 write!(f, "{glob}")?;
             }

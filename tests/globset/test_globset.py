@@ -28,6 +28,29 @@ class TestReprs:
         assert globset.__module__ == "ry.ryo3"
 
 
+_PROBLEM_CHILDREN = [r"\*.txt", 'a"b*', r"x\\y", "it's*"]
+_EVAL_GLOBALS = {"Glob": ry.Glob, "GlobSet": ry.GlobSet, "Globster": ry.Globster}
+
+
+class TestReprEscaping:
+    @pytest.mark.parametrize("pattern", _PROBLEM_CHILDREN)
+    def test_glob_repr_evals(self, pattern: str) -> None:
+        glob = ry.Glob(pattern)
+        assert eval(repr(glob), _EVAL_GLOBALS) == glob
+
+    def test_glob_repr_escapes(self) -> None:
+        assert repr(ry.Glob('a"b*')) == r'Glob("a\"b*")'
+        assert repr(ry.Glob(r"\*.txt")) == r'Glob("\\*.txt")'
+
+    def test_globset_repr_evals(self) -> None:
+        globset = ry.GlobSet(*_PROBLEM_CHILDREN)
+        assert eval(repr(globset), _EVAL_GLOBALS).patterns == globset.patterns
+
+    def test_globster_repr_evals(self) -> None:
+        globster = ry.globster(*_PROBLEM_CHILDREN)
+        assert eval(repr(globster), _EVAL_GLOBALS).patterns == globster.patterns
+
+
 class TestGlob:
     def test_negative_glob_strips_bang_for_matcher(self) -> None:
         with pytest.raises(

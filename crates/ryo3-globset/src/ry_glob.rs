@@ -10,6 +10,7 @@ use crate::globster::Globster;
 use crate::options::{DEFAULT_BACKSLASH_ESCAPE, GlobOptions};
 use crate::ry_globster::GlobSource;
 use crate::{RyGlobSet, RyGlobster};
+use ryo3_core::repr::PyStrRepr;
 
 #[pyclass(name = "Glob", frozen, immutable_type, eq)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
@@ -141,7 +142,7 @@ impl RyGlob {
 
 impl std::fmt::Display for RyGlob {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Glob(\"{}\"", self.pattern)?;
+        write!(f, "Glob({}", PyStrRepr::new(&self.pattern))?;
         if self.options.is_case_insensitive() {
             write!(f, ", case_insensitive=True")?;
         }
