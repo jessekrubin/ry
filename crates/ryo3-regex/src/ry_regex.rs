@@ -88,7 +88,6 @@ impl RyRegex {
         format!("{self}")
     }
 
-    // same fields as `eq`
     fn __hash__(&self) -> u64 {
         let mut hasher = std::hash::DefaultHasher::new();
         self.re.as_str().hash(&mut hasher);
