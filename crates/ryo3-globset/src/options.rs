@@ -10,7 +10,7 @@ const DEFAULT_OPTIONS: GlobOptions = GlobOptions(0)
     .literal_separator(false)
     .backslash_escape(DEFAULT_BACKSLASH_ESCAPE);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct GlobOptions(u8);
 
 impl BitAnd for GlobOptions {

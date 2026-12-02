@@ -1,3 +1,4 @@
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::str::FromStr;
 
@@ -5,24 +6,36 @@ use pyo3::prelude::*;
 use pyo3::types::{PyString, PyTuple, PyTupleMethods};
 use ryo3_core::PyCastExactOpt;
 use ryo3_core::macros::{py_value_err, py_value_error};
+use ryo3_core::repr::PyStrRepr;
 use ryo3_core::types::PathLike;
 
 use crate::globster::{Globster, GlobsterMatcher, Rule};
 use crate::options::{DEFAULT_BACKSLASH_ESCAPE, GlobOptions};
 use crate::py_args::VarArgs;
 use crate::{RyGlob, RyGlobSet, options};
-use ryo3_core::repr::PyStrRepr;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Hash)]
 pub(crate) enum GlobSource {
     Glob(RyGlob),
-    Pattern(String),
+    Pattern(String, GlobOptions),
 }
 
-#[pyclass(name = "Globster", frozen, immutable_type)]
+#[pyclass(name = "Globster", frozen, immutable_type, eq)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
 #[derive(Clone, Debug)]
 pub struct RyGlobster(pub Globster, pub(crate) Vec<GlobSource>);
+
+impl PartialEq for RyGlobster {
+    fn eq(&self, other: &Self) -> bool {
+        self.1 == other.1
+    }
+}
+
+impl Hash for RyGlobster {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.1.hash(state);
+    }
+}
 
 impl FromStr for RyGlobster {
     type Err = PyErr;
@@ -99,6 +112,12 @@ impl RyGlobster {
         format!("{self}")
     }
 
+    fn __hash__(&self) -> u64 {
+        let mut hasher = std::hash::DefaultHasher::new();
+        self.hash(&mut hasher);
+        hasher.finish()
+    }
+
     fn __getnewargs__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let items = self
             .1
@@ -108,7 +127,7 @@ impl RyGlobster {
                     GlobSource::Glob(glob) => {
                         Bound::new(py, glob.clone()).map(pyo3::Bound::into_any)
                     }
-                    GlobSource::Pattern(s) => Ok(PyString::new(py, s).into_any()),
+                    GlobSource::Pattern(s, _) => Ok(PyString::new(py, s).into_any()),
                 }
             })
             .collect::<PyResult<Vec<_>>>()?;
@@ -194,7 +213,7 @@ impl std::fmt::Display for RyGlobster {
                 GlobSource::Glob(glob) => {
                     write!(f, "{glob}")?;
                 }
-                GlobSource::Pattern(s) => {
+                GlobSource::Pattern(s, _) => {
                     write!(f, "{}", PyStrRepr::new(s))?;
                 }
             }
@@ -242,7 +261,7 @@ impl GlobsterBuilder {
         }
         self.current_globs.push(glob);
         self.patterns.push(pattern.clone());
-        self.sources.push(GlobSource::Pattern(pattern));
+        self.sources.push(GlobSource::Pattern(pattern, options));
         Ok(())
     }
 

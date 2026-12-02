@@ -119,8 +119,7 @@ impl RyRegex {
         let Some(m) = self.re.find(s) else {
             return Ok(None);
         };
-        // python len is O(1); if it equals the utf8 len the str is ascii and
-        // byte offsets are already str indices
+        // is ascii can do direct index of bytes as char indices
         if haystack.len()? == s.len() {
             return Ok(Some((m.start(), m.end())));
         }
@@ -133,7 +132,7 @@ impl RyRegex {
         if haystack.len()? == s.len() {
             return Ok(self.re.find_iter(s).map(|m| (m.start(), m.end())).collect());
         }
-        // non-ascii: count chars between matches so it's one pass total
+        // non-ascii ~ count chars between matches (one pass)
         let mut byte_pos = 0;
         let mut char_pos = 0;
         Ok(self

@@ -259,3 +259,47 @@ class TestGlobster:
         assert loaded("file.PY")
         assert not loaded("skip.py")
         assert not loaded("file.exe")
+
+
+class TestHash:
+    def test_glob_hash(self) -> None:
+        a, b = ry.Glob("*.py"), ry.Glob("*.py")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert len({a, b, ry.Glob("*.txt")}) == 2
+        ci = ry.Glob("*.py", case_insensitive=True)
+        assert ci != a
+        assert len({a, ci}) == 2
+
+    def test_globset_eq_hash(self) -> None:
+        a = ry.GlobSet("*.py", "*.txt")
+        b = ry.GlobSet("*.py", "*.txt")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert {a: 1}[b] == 1
+        assert a != ry.GlobSet("*.txt", "*.py")  # order matters
+        assert a != ry.GlobSet("*.py", "*.txt", case_insensitive=True)
+
+    def test_globster_eq_hash(self) -> None:
+        a = ry.globster("*.py", "!keep.py")
+        b = ry.globster("*.py", "!keep.py")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert {a: 1}[b] == 1
+        assert a != ry.globster("*.py")
+        assert ry.globster("*.py") != ry.globster("*.py", case_insensitive=True)
+
+    @pytest.mark.parametrize(
+        "obj",
+        [
+            ry.Glob("*.py", case_insensitive=True),
+            ry.GlobSet("*.py", ry.Glob("*.TXT", case_insensitive=True)),
+            ry.globster("*.py", "!keep.py", ry.Glob("*.md")),
+        ],
+    )
+    def test_hash_survives_pickle(
+        self, obj: ry.Glob | ry.GlobSet | ry.Globster
+    ) -> None:
+        loaded = pickle.loads(pickle.dumps(obj))
+        assert loaded == obj
+        assert hash(loaded) == hash(obj)
