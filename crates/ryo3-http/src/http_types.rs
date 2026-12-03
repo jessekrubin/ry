@@ -12,7 +12,9 @@ use ryo3_core::repr::PyStrRepr;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PyHttpHeaderMap(pub(crate) HeaderMap<HeaderValue>);
-pub(crate) struct PyHttpHeaderMapRef<'a>(pub(crate) &'a HeaderMap<HeaderValue>);
+pub(crate) struct PyHttpHeaderMapRef<'a, const BYTES: bool = false>(
+    pub(crate) &'a HeaderMap<HeaderValue>,
+);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PyHttpMethod(pub(crate) http::Method);
@@ -40,7 +42,7 @@ pub struct PyHttpHeaderNameRef<'a>(pub(crate) &'a http::HeaderName);
 pub struct PyHttpHeaderValue(pub(crate) HeaderValue);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PyHttpHeaderValueRef<'a>(pub(crate) &'a HeaderValue);
+pub struct PyHttpHeaderValueRef<'a, const BYTES: bool = false>(pub(crate) &'a HeaderValue);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PyHttpVersion(pub(crate) http::Version);
@@ -108,18 +110,28 @@ impl From<HeaderValue> for PyHttpHeaderValue {
     }
 }
 
+impl TryFrom<&[u8]> for PyHttpHeaderValue {
+    type Error = http::header::InvalidHeaderValue;
+
+    fn try_from(b: &[u8]) -> Result<Self, Self::Error> {
+        HeaderValue::from_bytes(b).map(Self)
+    }
+}
+
 impl FromStr for PyHttpHeaderValue {
     type Err = http::header::InvalidHeaderValue;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        HeaderValue::from_bytes(s.as_bytes()).map(Self)
+        Self::try_from(s.as_bytes())
     }
 }
 
-pub(crate) struct PyHttpHeaderValues<'a>(pub(crate) http::header::GetAll<'a, HeaderValue>);
+pub(crate) struct PyHttpHeaderValues<'a, const BYTES: bool = false>(
+    pub(crate) http::header::GetAll<'a, HeaderValue>,
+);
 
-impl<'a> PyHttpHeaderValues<'a> {
-    pub(crate) fn ready2mingle(&self) -> Option<PyHttpHeaderValueRef<'a>> {
+impl<'a, const BYTES: bool> PyHttpHeaderValues<'a, BYTES> {
+    pub(crate) fn ready2mingle(&self) -> Option<PyHttpHeaderValueRef<'a, BYTES>> {
         let mut iter = self.iter();
         match (iter.next(), iter.next()) {
             (Some(v), None) => Some(v),
@@ -127,7 +139,9 @@ impl<'a> PyHttpHeaderValues<'a> {
         }
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = PyHttpHeaderValueRef<'a>> + use<'a> {
+    pub(crate) fn iter(
+        &self,
+    ) -> impl Iterator<Item = PyHttpHeaderValueRef<'a, BYTES>> + use<'a, BYTES> {
         self.0.iter().map(PyHttpHeaderValueRef)
     }
 }
@@ -166,7 +180,7 @@ impl fmt::Display for PyHttpHeaderMapRef<'_> {
 impl<'a> PyHttpHeaderValueRef<'a> {
     /// header value as a str ~ fallback to good old latin1
     #[must_use]
-    pub fn decode(&self) -> Cow<'a, str> {
+    pub(crate) fn decode(&self) -> Cow<'a, str> {
         let bytes = self.0.as_bytes();
         match std::str::from_utf8(bytes) {
             Ok(s) => Cow::Borrowed(s),
@@ -207,6 +221,18 @@ impl<'a> From<&'a HeaderValue> for PyHttpHeaderValueRef<'a> {
     }
 }
 
+impl<'a> From<http::header::GetAll<'a, HeaderValue>> for PyHttpHeaderValues<'a> {
+    fn from(h: http::header::GetAll<'a, HeaderValue>) -> Self {
+        Self(h)
+    }
+}
+
+impl<'a> From<&'a HeaderMap> for PyHttpHeaderMapRef<'a> {
+    fn from(h: &'a HeaderMap) -> Self {
+        Self(h)
+    }
+}
+
 // ============================================================================
 // DEREF
 // ============================================================================
@@ -231,7 +257,7 @@ impl Deref for PyHttpMethod {
     }
 }
 
-impl Deref for PyHttpHeaderMapRef<'_> {
+impl<const BYTES: bool> Deref for PyHttpHeaderMapRef<'_, BYTES> {
     type Target = HeaderMap<HeaderValue>;
     fn deref(&self) -> &Self::Target {
         self.0

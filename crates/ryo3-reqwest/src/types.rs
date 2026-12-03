@@ -79,9 +79,8 @@ impl<'py> FromPyObject<'_, 'py> for PyUserAgent {
         }
         if let Ok(value) = obj.extract::<ReadableBuffer>() {
             return Ok(Self::Value(
-                HeaderValue::from_bytes(value.as_ref())
-                    .map_err(|e| py_value_error!("{e}"))?
-                    .into(),
+                PyHttpHeaderValue::try_from(value.as_ref())
+                    .map_err(|e| py_value_error!("invalid user_agent: {e}"))?,
             ));
         }
 

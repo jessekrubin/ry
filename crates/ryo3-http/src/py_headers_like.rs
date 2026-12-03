@@ -1,8 +1,7 @@
 use http::HeaderMap;
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::PyMapping;
 use ryo3_core::FromPyOperand;
-use ryo3_core::macros::py_type_err;
 
 use crate::{PyHttpHeaderMap, RyHeaders};
 #[derive(Debug, Clone)]
@@ -30,13 +29,17 @@ impl From<PyHeadersLike> for RyHeaders {
     }
 }
 
-impl FromPyOperand<'_, '_> for PyHeadersLike {
+pub(crate) struct PyHeadersOperand(pub(crate) PyResult<PyHeadersLike>);
+
+impl FromPyOperand<'_, '_> for PyHeadersOperand {
     fn from_py_operand(obj: Borrowed<'_, '_, PyAny>) -> Option<Self> {
         use ryo3_core::PyCastExactOpt;
         if let Some(h) = obj.cast_exact_opt::<RyHeaders>() {
-            Some(Self::Headers(h.get().clone()))
-        } else if obj.is_exact_instance_of::<PyDict>() {
-            obj.extract::<PyHttpHeaderMap>().ok().map(Self::Map)
+            Some(Self(Ok(PyHeadersLike::Headers(h.get().clone()))))
+        } else if obj.is_instance_of::<PyMapping>() {
+            Some(Self(
+                obj.extract::<PyHttpHeaderMap>().map(PyHeadersLike::Map),
+            ))
         } else {
             None
         }
@@ -50,10 +53,8 @@ impl<'py> FromPyObject<'_, 'py> for PyHeadersLike {
         use ryo3_core::PyCastExactOpt;
         if let Some(h) = obj.cast_exact_opt::<RyHeaders>() {
             Ok(Self::Headers(h.get().clone()))
-        } else if let Some(d) = obj.cast_exact_opt::<PyDict>() {
-            d.extract::<PyHttpHeaderMap>().map(Self::Map)
         } else {
-            py_type_err!("Expected Headers or dict[str, str | list[str]]")
+            obj.extract::<PyHttpHeaderMap>().map(Self::Map)
         }
     }
 }

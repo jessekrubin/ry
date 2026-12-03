@@ -2,9 +2,9 @@
 use std::convert::Infallible;
 
 use http::HeaderMap;
-use pyo3::BoundObject;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyInt, PyList, PyString};
+use pyo3::types::{PyBytes, PyDict, PyInt, PyList, PyMapping, PyString};
+use pyo3::{BoundObject, IntoPyObjectExt};
 use ryo3_core::macros::{py_type_err, py_value_err, py_value_error};
 
 use crate::http_types::{
@@ -271,13 +271,13 @@ impl<'py> IntoPyObject<'py> for PyHttpHeaderName {
 impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderName {
     type Error = pyo3::PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
-        use ryo3_core::PyCastExactOpt;
+        use ryo3_core::{PyCastExactOpt, PyCastOpt};
         if let Some(s) = ob.cast_exact_opt::<PyString>() {
             let s = s.extract::<&str>()?;
             http::HeaderName::from_bytes(s.as_bytes())
                 .map(PyHttpHeaderName)
                 .map_err(|e| py_value_error!("invalid-header-name: {e}"))
-        } else if let Some(pyb) = ob.cast_exact_opt::<PyBytes>() {
+        } else if let Some(pyb) = ob.cast_opt::<PyBytes>() {
             let s = pyb.as_bytes();
             http::HeaderName::from_bytes(s)
                 .map(PyHttpHeaderName)
@@ -347,7 +347,7 @@ impl<'py> IntoPyObject<'py> for &PyHttpHeaderValue {
     type Error = Infallible;
     #[inline]
     fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
-        PyHttpHeaderValueRef(&self.0).into_pyobject(py)
+        PyHttpHeaderValueRef::from(&self.0).into_pyobject(py)
     }
 }
 
@@ -363,12 +363,9 @@ impl<'py> IntoPyObject<'py> for PyHttpHeaderValue {
 impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderValue {
     type Error = pyo3::PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
-        use ryo3_core::{PyCastExactOpt, PyCastOpt};
-        if let Some(pyb) = ob.cast_exact_opt::<PyBytes>() {
-            let s = pyb.as_bytes();
-            http::HeaderValue::from_bytes(s)
-                .map(Self::from)
-                .map_err(|e| py_value_error!("invalid-header-value: {e}"))
+        use ryo3_core::PyCastOpt;
+        if let Some(pyb) = ob.cast_opt::<PyBytes>() {
+            Self::try_from(pyb.as_bytes()).map_err(|e| py_value_error!("invalid-header-value: {e}"))
         } else if let Some(s) = ob.cast_opt::<PyString>() {
             s.to_str()?
                 .parse::<Self>()
@@ -382,12 +379,26 @@ impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderValue {
 impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderMap {
     type Error = PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
-        use ryo3_core::PyCastExactOpt;
-        let Some(d) = ob.cast_exact_opt::<PyDict>() else {
-            return py_type_err!("Expected dict[str, str | bytes | list[str | bytes]]");
-        };
-        let mut hm: HeaderMap = HeaderMap::with_capacity(d.len());
-        for (k, v) in d.iter() {
+        use ryo3_core::PyCastOpt;
+        if let Some(d) = ob.cast_opt::<PyDict>() {
+            Self::try_from_py_items(d.len(), d.iter().map(Ok))
+        } else if let Some(m) = ob.cast_opt::<PyMapping>() {
+            let items = m.items()?;
+            Self::try_from_py_items(items.len(), items.iter().map(|kv| kv.extract()))
+        } else {
+            py_type_err!("expected Headers or Mapping[str, str | bytes | list[str | bytes]]")
+        }
+    }
+}
+
+impl PyHttpHeaderMap {
+    fn try_from_py_items<'py>(
+        len: usize,
+        items: impl Iterator<Item = PyResult<(Bound<'py, PyAny>, Bound<'py, PyAny>)>>,
+    ) -> PyResult<Self> {
+        let mut hm: HeaderMap = HeaderMap::with_capacity(len);
+        for kv in items {
+            let (k, v) = kv?;
             let name = k.extract::<PyHttpHeaderName>()?.0;
             if v.is_instance_of::<PyString>() || v.is_instance_of::<PyBytes>() {
                 let hv = v.extract::<PyHttpHeaderValue>()?.0;
@@ -415,40 +426,56 @@ impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderMap {
     }
 }
 
-impl<'py> IntoPyObject<'py> for PyHttpHeaderValues<'_> {
+impl<'py> IntoPyObject<'py> for PyHttpHeaderValueRef<'_, true> {
+    type Target = PyBytes;
+    type Output = Bound<'py, Self::Target>;
+    type Error = Infallible;
+    fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
+        Ok(PyBytes::new(py, self.0.as_bytes()))
+    }
+}
+
+impl<'a, 'py, const BYTES: bool> IntoPyObject<'py> for PyHttpHeaderValues<'a, BYTES>
+where
+    PyHttpHeaderValueRef<'a, BYTES>: IntoPyObject<'py>,
+{
     type Target = PyAny;
     type Output = Bound<'py, Self::Target>;
     type Error = PyErr;
     fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
         match self.ready2mingle() {
-            Some(v) => Ok(v.into_pyobject(py)?),
+            Some(v) => v.into_bound_py_any(py),
             None => Ok(PyList::new(py, self.iter())?.into_any()),
         }
     }
 }
 
-impl<'py> IntoPyObject<'py> for PyHttpHeaderMapRef<'_> {
+impl<'a, 'py, const BYTES: bool> IntoPyObject<'py> for PyHttpHeaderMapRef<'a, BYTES>
+where
+    PyHttpHeaderValueRef<'a, BYTES>: IntoPyObject<'py>,
+{
     type Target = PyDict;
     type Output = Bound<'py, Self::Target>;
     type Error = PyErr;
     #[inline]
     fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
+        let map = self.0;
         let d = PyDict::new(py);
 
-        if self.is_empty() {
+        if map.is_empty() {
             return Ok(d.into_bound());
         }
 
-        if self.len() == self.keys_len() {
+        if map.len() == map.keys_len() {
             // don't have to worry about duplicates bc of keys_len == len
-            for (k, v) in self.iter() {
-                d.set_item(PyHttpHeaderNameRef(k), PyHttpHeaderValueRef(v))?;
+            for (k, v) in map {
+                d.set_item(PyHttpHeaderNameRef(k), PyHttpHeaderValueRef::<BYTES>(v))?;
             }
         } else {
-            for key in self.keys() {
+            for key in map.keys() {
                 d.set_item(
                     PyHttpHeaderNameRef(key),
-                    PyHttpHeaderValues(self.get_all(key)),
+                    PyHttpHeaderValues::<BYTES>(map.get_all(key)),
                 )?;
             }
         }

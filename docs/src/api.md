@@ -2152,7 +2152,11 @@ _HeadersLike: t.TypeAlias = Mapping[_HeaderName, _HeaderValues]
 
 @t.final
 class Headers:
-    """python-ryo3-http `http::HeadersMap` wrapper"""
+    """python-ryo3-http `http::HeadersMap` wrapper
+
+    Values always come out as `str` (utf-8, or latin-1 if not valid utf-8);
+    use `get_bytes`/`get_all_bytes` for the raw bytes.
+    """
 
     def __new__(
         cls,
@@ -6280,7 +6284,13 @@ import ry
 from ry._types import Buffer, Unpack
 from ry.ryo3._cookie import Cookie
 from ry.ryo3._encoding_rs import Encoding
-from ry.ryo3._http import Headers, HttpMethodLike, HttpStatus, HttpVersionLike
+from ry.ryo3._http import (
+    Headers,
+    HttpMethodLike,
+    HttpStatus,
+    HttpVersionLike,
+    _HeadersLike,
+)
 from ry.ryo3._std import Duration, SocketAddr
 from ry.ryo3._url import URL
 
@@ -6301,7 +6311,7 @@ class _FormPartDict(t.TypedDict):
     value: _FormValue
     filename: t.NotRequired[str | None]
     mime: t.NotRequired[str | None]
-    headers: t.NotRequired[Headers | dict[str, str] | None]
+    headers: t.NotRequired[Headers | _HeadersLike | None]
 
 
 _FormInput: t.TypeAlias = _FormValue | _FormPartDict
@@ -6320,7 +6330,7 @@ _ResolveMapLike: t.TypeAlias = dict[str, t.Sequence[SocketAddr]]
 
 class RequestKwargs(t.TypedDict, total=False):
     body: _Body | None
-    headers: Headers | dict[str, str] | None
+    headers: Headers | _HeadersLike | None
     query: dict[str, t.Any] | t.Sequence[tuple[str, t.Any]] | None
     json: t.Any
     form: t.Any
@@ -6400,9 +6410,9 @@ class Client:
     def __new__(
         cls,
         *,
-        headers: dict[str, str] | Headers | None = None,
+        headers: _HeadersLike | Headers | None = None,
         cookies: bool = False,
-        user_agent: str | bool | None = None,
+        user_agent: str | Buffer | bool | None = None,
         timeout: Duration | None = None,
         connect_timeout: Duration | None = None,
         read_timeout: Duration | None = None,
@@ -6518,9 +6528,9 @@ class BlockingClient:
     def __new__(
         cls,
         *,
-        headers: dict[str, str] | Headers | None = None,
+        headers: _HeadersLike | Headers | None = None,
         cookies: bool = False,
-        user_agent: str | bool | None = None,
+        user_agent: str | Buffer | bool | None = None,
         timeout: Duration | None = None,
         connect_timeout: Duration | None = None,
         read_timeout: Duration | None = None,
@@ -6894,7 +6904,7 @@ async def fetch(
     *,
     method: HttpMethodLike = "GET",
     body: _Body | None = None,
-    headers: Headers | dict[str, str] | None = None,
+    headers: Headers | _HeadersLike | None = None,
     query: dict[str, t.Any] | t.Sequence[tuple[str, t.Any]] | None = None,
     json: t.Any = None,
     form: t.Any = None,
@@ -6909,7 +6919,7 @@ def fetch_sync(
     *,
     method: HttpMethodLike = "GET",
     body: _Body | None = None,
-    headers: Headers | dict[str, str] | None = None,
+    headers: Headers | _HeadersLike | None = None,
     query: dict[str, t.Any] | t.Sequence[tuple[str, t.Any]] | None = None,
     json: t.Any = None,
     form: t.Any = None,
@@ -6962,7 +6972,7 @@ class Identity:
 class ProxyKwargs(t.TypedDict, total=False):
     basic_auth: tuple[str, str] | None
     no_proxy: str | None
-    headers: Headers | dict[str, str] | None
+    headers: Headers | _HeadersLike | None
 
 
 @t.final
@@ -6973,7 +6983,7 @@ class Proxy:
         ptype: t.Literal["http", "https", "all"] = "http",
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> t.Self: ...
     @staticmethod
@@ -6981,7 +6991,7 @@ class Proxy:
         url: URL | str,
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> Proxy: ...
     @staticmethod
@@ -6989,7 +6999,7 @@ class Proxy:
         url: URL | str,
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> Proxy: ...
     @staticmethod
@@ -6997,7 +7007,7 @@ class Proxy:
         url: URL | str,
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> Proxy: ...
     # -------------------------------------------------------------------------
@@ -7005,7 +7015,7 @@ class Proxy:
     # -------------------------------------------------------------------------
     def basic_auth(self, username: str, password: str) -> Proxy: ...
     def no_proxy(self, url: str) -> Proxy: ...
-    def headers(self, headers: Headers | dict[str, str]) -> Proxy: ...
+    def headers(self, headers: Headers | _HeadersLike) -> Proxy: ...
     # -------------------------------------------------------------------------
     # DUNDERS
     # -------------------------------------------------------------------------
@@ -7032,7 +7042,7 @@ class FormPart:
         *,
         filename: str | None = None,
         mime: str | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
     ) -> t.Self: ...
     @property
     def value(self) -> str | ry.Bytes | Path: ...
@@ -7077,7 +7087,7 @@ class FormData:
         *,
         filename: str | None = None,
         mime: str | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
     ) -> None: ...
     def set(
         self,
@@ -7087,7 +7097,7 @@ class FormData:
         *,
         filename: str | None = None,
         mime: str | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
     ) -> None: ...
     def delete(self, name: str) -> None: ...
     def extend(self, other: _FormDataLike, /) -> None: ...
@@ -8854,7 +8864,7 @@ from types import TracebackType
 
 from ry import Bytes
 from ry._types import Buffer
-from ry.ryo3._http import Headers, HttpStatus
+from ry.ryo3._http import Headers, HttpStatus, _HeadersLike
 from ry.ryo3._std import Duration
 from ry.ryo3._url import URL
 
@@ -9047,7 +9057,7 @@ class WebSocket:
         cls,
         uri: URL | str,
         *,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         max_payload_len: int = 67_108_864,
         frame_size: int = 4_194_304,
         flush_threshold: int = 8_192,
@@ -9178,7 +9188,7 @@ class WebSocket:
 def websocket(
     uri: URL | str,
     *,
-    headers: Headers | dict[str, str] | None = None,
+    headers: Headers | _HeadersLike | None = None,
     close_timeout: _TimeoutLike | None = 10,
     recv_timeout: _TimeoutLike | None = None,
     flush_threshold: int = 8_192,

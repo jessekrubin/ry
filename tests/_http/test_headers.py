@@ -273,3 +273,96 @@ class TestNonAsciiHeaderValues:
     def test_control_chars_raise_value_error(self, value: str) -> None:
         with pytest.raises(ValueError, match="invalid-header-value"):
             Headers({"x-a": value})
+
+
+class TestRawBytes:
+    def test_pickle_and_copy_keep_raw_bytes(self) -> None:
+        import copy
+        import pickle
+
+        h = Headers({"x": b"caf\xe9", "y": "café", "m": [b"\xff", "a"]})
+        for h2 in (pickle.loads(pickle.dumps(h)), copy.deepcopy(h), copy.copy(h)):
+            assert h2 == h
+            assert h2.get_bytes("x") == b"caf\xe9"
+            assert h2.get_all_bytes("m") == [b"\xff", b"a"]
+
+    def test_get_all_bytes_non_utf8(self) -> None:
+        h = Headers({"m": [b"caf\xe9", "日本"]})
+        assert h.get_all("m") == ["café", "日本"]
+        assert h.get_all_bytes("m") == [b"caf\xe9", "日本".encode()]
+
+    def test_stringify_latin1(self) -> None:
+        assert parse_json(stringify(Headers({"x": b"caf\xe9"}))) == {"x": "café"}
+
+    def test_repr_escapes_unprintable(self) -> None:
+        h = Headers({"x": b"\xa0\x85"})
+        assert repr(h) == r'Headers({"x": "\xa0\x85"})'
+
+
+class TestInputs:
+    def test_mapping_inputs(self) -> None:
+        import types
+
+        class D(dict[str, str]): ...
+
+        proxy = types.MappingProxyType({"a": "b"})
+        assert Headers(proxy) == Headers({"a": "b"})
+        assert Headers(D(a="b")) == Headers({"a": "b"})
+        assert Headers() | proxy == Headers({"a": "b"})
+        h = Headers()
+        h.update(proxy)
+        assert h == Headers({"a": "b"})
+
+    def test_not_a_mapping_type_error(self) -> None:
+        with pytest.raises(TypeError, match="Mapping"):
+            Headers([("a", "b")])  # type: ignore[arg-type]
+
+    def test_bytes_subclass(self) -> None:
+        class B(bytes): ...
+
+        h = Headers({B(b"a"): B(b"x")})  # type: ignore[dict-item]
+        h["b"] = B(b"y")
+        assert h.to_dict() == {"a": "x", "b": "y"}
+
+    def test_iter(self) -> None:
+        h = Headers({"a": "1", "b": "2"})
+        assert list(iter(h)) == ["a", "b"]
+        assert list(h) == ["a", "b"]
+
+
+class TestUnion:
+    @pytest.mark.parametrize(
+        ("bad", "match"),
+        [({"a b": "x"}, "invalid-header-name"), ({"a": "x\n"}, "invalid-header-value")],
+    )
+    def test_bad_dict_raises_value_error(self, bad: dict[str, str], match: str) -> None:
+        with pytest.raises(ValueError, match=match):
+            _ = Headers() | bad
+        with pytest.raises(ValueError, match=match):
+            _ = bad | Headers()
+
+    def test_unsupported_type_error(self) -> None:
+        with pytest.raises(TypeError):
+            _ = Headers() | 1  # type: ignore[operator]
+
+    def test_ror(self) -> None:
+        h = {"a": "1", "b": "2"} | Headers({"b": "3"})
+        assert isinstance(h, Headers)
+        assert h.to_dict() == {"a": "1", "b": "3"}
+
+    def test_multi_value_kept(self) -> None:
+        cookies = ["a=1", "b=2"]
+        m = Headers({"set-cookie": cookies, "x": "old"})
+        assert (Headers() | m).get_all("set-cookie") == cookies
+        assert ({} | m).get_all("set-cookie") == cookies
+        assert (Headers() | {"set-cookie": cookies}).get_all("set-cookie") == cookies
+        h = Headers({"set-cookie": ["z=0"], "x": "keep"}) | Headers({
+            "set-cookie": cookies
+        })
+        assert h.get_all("set-cookie") == cookies
+        assert h["x"] == "keep"
+
+    def test_update_multi_value_kept(self) -> None:
+        h = Headers({"set-cookie": "z=0"})
+        h.update(Headers({"set-cookie": ["a=1", "b=2"]}))
+        assert h.get_all("set-cookie") == ["a=1", "b=2"]

@@ -15,7 +15,10 @@
   - `http` -> `1.6.0`
   - **CHANGED:** header values always `str` (utf-8, else latin-1); raw bytes via
     `Headers.get_bytes`/`get_all_bytes`
-  - FIX: eval-able `Headers` repr; bad header dicts raise `ValueError`; stubs
+  - FIX: eval-able `Headers` repr; bad header dicts raise `ValueError` (incl
+    `|`); `|`/`update` keep multi-value headers (kept only the last);
+    pickle/copy keep raw bytes; `iter(headers)` works; stubs
+  - NEW: header inputs take any `Mapping`; `dict | Headers` (`__ror__`)
 - `ryo3-regex`
   - REMOVED (deprecated):
     - `Regex.findall` => `Regex.find_all`

@@ -4,15 +4,16 @@ use std::sync::{Arc, RwLockReadGuard, RwLockWriteGuard};
 
 use http::header::HeaderMap;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyList, PyTuple};
+use pyo3::types::{PyBytes, PyDict, PyIterator, PyList, PyTuple};
 use ryo3_core::macros::{py_runtime_error, py_value_error};
 use ryo3_core::sync::RyRwLock;
 use ryo3_core::{PyNotImplementedOr, PyOperandArg};
 
 use crate::http_types::{
     PyHttpHeaderMapRef, PyHttpHeaderName, PyHttpHeaderNameRef, PyHttpHeaderValue,
-    PyHttpHeaderValueRef,
+    PyHttpHeaderValueRef, PyHttpHeaderValues,
 };
+use crate::py_headers_like::PyHeadersOperand;
 use crate::{PyHeadersLike, PyHttpHeaderMap};
 
 #[pyclass(name = "Headers", frozen, eq, mapping)]
@@ -63,7 +64,7 @@ impl RyHeaders {
     }
 
     fn py_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        PyHttpHeaderMapRef(&self.read()).into_pyobject(py)
+        PyHttpHeaderMapRef::from(&*self.read()).into_pyobject(py)
     }
 
     #[cfg(feature = "pydantic")]
@@ -139,6 +140,13 @@ impl RyHeaders {
         .map_err(|e| map_max_size_reached_to_pyerr(&e))?;
         Ok(Self::from(new_map))
     }
+
+    fn try_ror(&self, other: PyHeadersLike) -> PyResult<Self> {
+        let mut new_map = other.into_header_map();
+        update_headers_insert(&self.read(), &mut new_map)
+            .map_err(|e| map_max_size_reached_to_pyerr(&e))?;
+        Ok(Self::from(new_map))
+    }
 }
 
 #[pymethods]
@@ -165,8 +173,8 @@ impl RyHeaders {
     }
 
     fn __getnewargs__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
-        let dict = self.py_dict(py)?;
-        PyTuple::new(py, vec![dict])
+        let dict = PyHttpHeaderMapRef::<true>(&self.read()).into_pyobject(py)?;
+        PyTuple::new(py, [dict])
     }
 
     /// Return struct Debug-string
@@ -203,8 +211,8 @@ impl RyHeaders {
         self.remove(key);
     }
 
-    fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
-        self.keys(py)
+    fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
+        self.keys(py)?.try_iter()
     }
 
     // ========================================================================
@@ -270,22 +278,13 @@ impl RyHeaders {
         self.with_read(|inner| {
             PyList::new(
                 py,
-                inner
-                    .get_all(key)
-                    .iter()
-                    .map(|v| PyBytes::new(py, v.as_bytes())),
+                inner.get_all(key).iter().map(PyHttpHeaderValueRef::<true>),
             )
         })
     }
 
-    fn get_all<'py>(&'py self, py: Python<'py>, key: &str) -> PyResult<Bound<'py, PyList>> {
-        let map = self.read();
-        let hvals = map
-            .get_all(key)
-            .iter()
-            .map(PyHttpHeaderValueRef::from)
-            .collect::<Vec<_>>();
-        PyList::new(py, hvals)
+    fn get_all<'py>(&self, py: Python<'py>, key: &str) -> PyResult<Bound<'py, PyList>> {
+        self.with_read(|inner| PyList::new(py, PyHttpHeaderValues::from(inner.get_all(key)).iter()))
     }
 
     fn insert(
@@ -310,8 +309,7 @@ impl RyHeaders {
     }
 
     fn keys<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
-        let map = self.read();
-        PyList::new(py, map.keys().map(PyHttpHeaderNameRef).collect::<Vec<_>>())
+        self.with_read(|inner| PyList::new(py, inner.keys().map(PyHttpHeaderNameRef)))
     }
 
     #[must_use]
@@ -332,10 +330,8 @@ impl RyHeaders {
         self.remove(key)
     }
 
-    fn values<'py>(&'py self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
-        let map = self.read();
-        let values = map.values().map(PyHttpHeaderValueRef).collect::<Vec<_>>();
-        PyList::new(py, values)
+    fn values<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
+        self.with_read(|inner| PyList::new(py, inner.values().map(PyHttpHeaderValueRef::from)))
     }
 
     #[pyo3(signature = (headers, *, append = false))]
@@ -363,8 +359,12 @@ impl RyHeaders {
         .map_err(|e| map_max_size_reached_to_pyerr(&e))
     }
 
-    fn __or__(&self, other: PyOperandArg<PyHeadersLike>) -> PyResult<PyNotImplementedOr<Self>> {
-        other.try_map(|other| self.try_or(other))
+    fn __or__(&self, other: PyOperandArg<PyHeadersOperand>) -> PyResult<PyNotImplementedOr<Self>> {
+        other.try_map(|other| self.try_or(other.0?))
+    }
+
+    fn __ror__(&self, other: PyOperandArg<PyHeadersOperand>) -> PyResult<PyNotImplementedOr<Self>> {
+        other.try_map(|other| self.try_ror(other.0?))
     }
 
     fn to_py<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
@@ -495,8 +495,14 @@ fn update_headers_insert(
     src: &HeaderMap,
     dst: &mut HeaderMap,
 ) -> Result<(), http::header::MaxSizeReached> {
-    for (k, v) in src {
-        dst.try_insert(k, v.into())?;
+    for key in src.keys() {
+        let mut values = src.get_all(key).iter();
+        if let Some(first) = values.next() {
+            dst.try_insert(key, first.clone())?;
+        }
+        for v in values {
+            dst.try_append(key, v.clone())?;
+        }
     }
     Ok(())
 }

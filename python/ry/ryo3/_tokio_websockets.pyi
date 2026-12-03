@@ -8,7 +8,7 @@ from types import TracebackType
 
 from ry import Bytes
 from ry._types import Buffer
-from ry.ryo3._http import Headers, HttpStatus
+from ry.ryo3._http import Headers, HttpStatus, _HeadersLike
 from ry.ryo3._std import Duration
 from ry.ryo3._url import URL
 
@@ -181,7 +181,7 @@ class WebSocket:
         cls,
         uri: URL | str,
         *,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         max_payload_len: int = 67_108_864,
         frame_size: int = 4_194_304,
         flush_threshold: int = 8_192,
@@ -299,7 +299,7 @@ class WebSocket:
 def websocket(
     uri: URL | str,
     *,
-    headers: Headers | dict[str, str] | None = None,
+    headers: Headers | _HeadersLike | None = None,
     close_timeout: _TimeoutLike | None = 10,
     recv_timeout: _TimeoutLike | None = None,
     flush_threshold: int = 8_192,
