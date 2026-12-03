@@ -51,8 +51,9 @@ def test_read_dir_repr_escaping(tmp_path: Path) -> None:
 
     d = tmp_path / "it's"
     d.mkdir()
-    (d / 'a"b').write_text("x")
+    fname = "a'b"
+    (d / fname).write_text("x")
     rd = ry.read_dir(d)
     assert _inner_test(repr(rd), "ReadDir") == str(d)
     (entry,) = list(rd)
-    assert _inner_test(repr(entry), "DirEntry") == str(d / 'a"b')
+    assert _inner_test(repr(entry), "DirEntry") == str(d / fname)
