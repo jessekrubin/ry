@@ -148,15 +148,6 @@ impl RyRegex {
             .collect())
     }
 
-    // DEPRECATED ~ remove in v0.0.114 (`re.findall` returns strs which is confusing af)
-    #[pyo3(warn(
-        message = "`Regex.findall` is deprecated; use `Regex.find_all` instead [removal: v0.0.114]",
-        category = pyo3::exceptions::PyDeprecationWarning
-    ))]
-    fn findall(&self, haystack: &Bound<'_, PyString>) -> PyResult<Vec<(usize, usize)>> {
-        self.find_all(haystack)
-    }
-
     fn replace<'py>(&self, haystack: &'py str, replacement: &str) -> borrow::Cow<'py, str> {
         self.re.replace(haystack, replacement)
     }
