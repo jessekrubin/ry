@@ -71,11 +71,10 @@ impl<'py> FromPyObject<'_, 'py> for PyUserAgent {
             });
         }
         if let Ok(s) = obj.cast_exact::<pyo3::types::PyString>() {
-            let s_str = s.to_str()?;
             return Ok(Self::Value(
-                HeaderValue::from_str(s_str)
-                    .map_err(|e| py_value_error!("{e}"))?
-                    .into(),
+                s.to_str()?
+                    .parse::<PyHttpHeaderValue>()
+                    .map_err(|e| py_value_error!("invalid user_agent: {e}"))?,
             ));
         }
         if let Ok(value) = obj.extract::<ReadableBuffer>() {

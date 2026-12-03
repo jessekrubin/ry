@@ -4,7 +4,7 @@ use std::sync::{Arc, RwLockReadGuard, RwLockWriteGuard};
 
 use http::header::HeaderMap;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList, PyTuple};
+use pyo3::types::{PyBytes, PyDict, PyList, PyTuple};
 use ryo3_core::macros::{py_runtime_error, py_value_error};
 use ryo3_core::sync::RyRwLock;
 use ryo3_core::{PyNotImplementedOr, PyOperandArg};
@@ -82,10 +82,11 @@ impl RyHeaders {
 impl Display for RyHeaders {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let inner = self.read();
+        let map = PyHttpHeaderMapRef(&inner);
         if f.alternate() {
-            write!(f, "{inner:?}")
+            write!(f, "{map}")
         } else {
-            write!(f, "Headers({inner:?})")
+            write!(f, "Headers({map})")
         }
     }
 }
@@ -259,6 +260,22 @@ impl RyHeaders {
 
     fn get(&self, key: &str) -> Option<PyHttpHeaderValue> {
         self.read().get(key).map(PyHttpHeaderValue::from)
+    }
+
+    fn get_bytes<'py>(&self, py: Python<'py>, key: &str) -> Option<Bound<'py, PyBytes>> {
+        self.with_read(|inner| inner.get(key).map(|v| PyBytes::new(py, v.as_bytes())))
+    }
+
+    fn get_all_bytes<'py>(&self, py: Python<'py>, key: &str) -> PyResult<Bound<'py, PyList>> {
+        self.with_read(|inner| {
+            PyList::new(
+                py,
+                inner
+                    .get_all(key)
+                    .iter()
+                    .map(|v| PyBytes::new(py, v.as_bytes())),
+            )
+        })
     }
 
     fn get_all<'py>(&'py self, py: Python<'py>, key: &str) -> PyResult<Bound<'py, PyList>> {

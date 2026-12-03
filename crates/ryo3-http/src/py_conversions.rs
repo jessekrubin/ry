@@ -4,12 +4,12 @@ use std::convert::Infallible;
 use http::HeaderMap;
 use pyo3::BoundObject;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyList, PyString};
+use pyo3::types::{PyBytes, PyDict, PyInt, PyList, PyString};
 use ryo3_core::macros::{py_type_err, py_value_err, py_value_error};
 
 use crate::http_types::{
-    PyHttpHeaderMapRef, PyHttpHeaderName, PyHttpHeaderValue, PyHttpHeaderValueRef, PyHttpMethod,
-    PyHttpVersion,
+    PyHttpHeaderMapRef, PyHttpHeaderName, PyHttpHeaderValue, PyHttpHeaderValueRef,
+    PyHttpHeaderValues, PyHttpMethod, PyHttpVersion,
 };
 use crate::{PyHttpHeaderMap, PyHttpHeaderNameRef};
 
@@ -109,10 +109,10 @@ const HTTP_VERSION_STRING: &str = "Invalid HTTP version (options: 'HTTP/0.9'|'0.
 impl<'py> FromPyObject<'_, 'py> for PyHttpVersion {
     type Error = pyo3::PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
-        if let Ok(s) = ob.cast_exact::<PyString>() {
-            let s = s.extract::<&str>()?;
-            // TODO: hidden allocation here
-            match s.to_ascii_uppercase().as_str() {
+        use ryo3_core::PyCastExactOpt;
+        if let Some(s) = ob.cast_exact_opt::<PyString>() {
+            let s = s.to_str()?;
+            match s {
                 "HTTP/0.9" | "0.9" => Ok(Self::HTTP_09),
                 "HTTP/1.0" | "HTTP/1" | "1.0" | "1" => Ok(Self::HTTP_10),
                 "HTTP/1.1" | "1.1" => Ok(Self::HTTP_11),
@@ -120,13 +120,14 @@ impl<'py> FromPyObject<'_, 'py> for PyHttpVersion {
                 "HTTP/3" | "HTTP/3.0" | "3.0" | "3" => Ok(Self::HTTP_3),
                 _ => py_value_err!(HTTP_VERSION_STRING),
             }
-        } else if let Ok(i) = ob.extract::<u8>() {
-            match i {
-                0 => Ok(Self::HTTP_09),
-                10 => Ok(Self::HTTP_10),
-                1 | 11 => Ok(Self::HTTP_11),
-                2 | 20 => Ok(Self::HTTP_2),
-                3 | 30 => Ok(Self::HTTP_3),
+        } else if let Some(i) = ob.cast_exact_opt::<PyInt>() {
+            use ryo3_core::PyIntRead;
+            match i.read_u8() {
+                Some(0) => Ok(Self::HTTP_09),
+                Some(10) => Ok(Self::HTTP_10),
+                Some(1 | 11) => Ok(Self::HTTP_11),
+                Some(2 | 20) => Ok(Self::HTTP_2),
+                Some(3 | 30) => Ok(Self::HTTP_3),
                 _ => py_value_err!(
                     "Invalid HTTP version int (options: 0 => HTTP/0.0, 1 | 10 => HTTP/1.0, 11 => HTTP/1.1, 2 | 20 => HTTP/2.0, 3 | 30 => HTTP/3.0)"
                 ),
@@ -270,12 +271,13 @@ impl<'py> IntoPyObject<'py> for PyHttpHeaderName {
 impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderName {
     type Error = pyo3::PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
-        if let Ok(s) = ob.cast_exact::<PyString>() {
+        use ryo3_core::PyCastExactOpt;
+        if let Some(s) = ob.cast_exact_opt::<PyString>() {
             let s = s.extract::<&str>()?;
             http::HeaderName::from_bytes(s.as_bytes())
                 .map(PyHttpHeaderName)
                 .map_err(|e| py_value_error!("invalid-header-name: {e}"))
-        } else if let Ok(pyb) = ob.cast::<PyBytes>() {
+        } else if let Some(pyb) = ob.cast_exact_opt::<PyBytes>() {
             let s = pyb.as_bytes();
             http::HeaderName::from_bytes(s)
                 .map(PyHttpHeaderName)
@@ -324,7 +326,8 @@ impl<'py> IntoPyObject<'py> for &PyHttpHeaderValueRef<'_> {
                 Ok(ryo3_core::pystring_fast_new_ascii(py, s).into_any())
             }
         } else {
-            Ok(PyBytes::new(py, self.0.as_bytes()).into_any())
+            // non-ascii ~ always a str (utf-8 or else latin-1)
+            Ok(PyString::new(py, &self.decode()).into_any())
         }
     }
 }
@@ -360,14 +363,15 @@ impl<'py> IntoPyObject<'py> for PyHttpHeaderValue {
 impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderValue {
     type Error = pyo3::PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
-        if let Ok(s) = ob.cast::<PyString>() {
-            http::HeaderValue::from_str(s.to_str()?)
-                .map(Self::from)
-                .map_err(|e| py_value_error!("invalid-header-value: {e}"))
-        } else if let Ok(pyb) = ob.cast::<PyBytes>() {
+        use ryo3_core::{PyCastExactOpt, PyCastOpt};
+        if let Some(pyb) = ob.cast_exact_opt::<PyBytes>() {
             let s = pyb.as_bytes();
             http::HeaderValue::from_bytes(s)
                 .map(Self::from)
+                .map_err(|e| py_value_error!("invalid-header-value: {e}"))
+        } else if let Some(s) = ob.cast_opt::<PyString>() {
+            s.to_str()?
+                .parse::<Self>()
                 .map_err(|e| py_value_error!("invalid-header-value: {e}"))
         } else {
             py_type_err!("invalid-header-value")
@@ -378,7 +382,8 @@ impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderValue {
 impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderMap {
     type Error = PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
-        let Ok(d) = ob.cast_exact::<PyDict>() else {
+        use ryo3_core::PyCastExactOpt;
+        let Some(d) = ob.cast_exact_opt::<PyDict>() else {
             return py_type_err!("Expected dict[str, str | bytes | list[str | bytes]]");
         };
         let mut hm: HeaderMap = HeaderMap::with_capacity(d.len());
@@ -410,6 +415,18 @@ impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderMap {
     }
 }
 
+impl<'py> IntoPyObject<'py> for PyHttpHeaderValues<'_> {
+    type Target = PyAny;
+    type Output = Bound<'py, Self::Target>;
+    type Error = PyErr;
+    fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
+        match self.ready2mingle() {
+            Some(v) => Ok(v.into_pyobject(py)?),
+            None => Ok(PyList::new(py, self.iter())?.into_any()),
+        }
+    }
+}
+
 impl<'py> IntoPyObject<'py> for PyHttpHeaderMapRef<'_> {
     type Target = PyDict;
     type Output = Bound<'py, Self::Target>;
@@ -429,13 +446,10 @@ impl<'py> IntoPyObject<'py> for PyHttpHeaderMapRef<'_> {
             }
         } else {
             for key in self.keys() {
-                let into_py_header_name = PyHttpHeaderNameRef(key);
-                let values: Vec<_> = self.get_all(key).iter().map(PyHttpHeaderValueRef).collect();
-                if values.len() == 1 {
-                    d.set_item(into_py_header_name, &values[0])?;
-                } else {
-                    d.set_item(into_py_header_name, PyList::new(py, &values)?)?;
-                }
+                d.set_item(
+                    PyHttpHeaderNameRef(key),
+                    PyHttpHeaderValues(self.get_all(key)),
+                )?;
             }
         }
         Ok(d)

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from ry import Headers, __version__, parse_json, stringify
 
 HEADERS_DICT = {
@@ -217,3 +219,57 @@ class TestHeadersObj:
             "content-type": "application/json",
             "accept": "application/json",
         }
+
+
+class TestNonAsciiHeaderValues:
+    def test_str_round_trip(self) -> None:
+        h = Headers({"x-a": "café"})
+        assert h["x-a"] == "café"
+        assert h.get("x-a") == "café"
+        assert h.get_all("x-a") == ["café"]
+        assert h.get_bytes("x-a") == "café".encode()
+
+    def test_utf8_bytes_come_out_as_str(self) -> None:
+        h = Headers({"x-a": "café".encode()})
+        assert h["x-a"] == "café"
+        assert h.get_bytes("x-a") == "café".encode()
+
+    def test_non_utf8_bytes_decode_latin1(self) -> None:
+        h = Headers({"x-a": b"caf\xe9"})
+        assert h["x-a"] == "café"
+        assert h.get_bytes("x-a") == b"caf\xe9"
+
+    def test_insert_setitem_append(self) -> None:
+        h = Headers()
+        h["x-a"] = "café"
+        h.insert("x-b", "naïve")
+        h.append("x-b", "日本")
+        assert h["x-a"] == "café"
+        assert h.get_all("x-b") == ["naïve", "日本"]
+        assert h.get_all_bytes("x-b") == ["naïve".encode(), "日本".encode()]
+
+    def test_bytes_getters_missing(self) -> None:
+        h = Headers()
+        assert h.get_bytes("nope") is None
+        assert h.get_all_bytes("nope") == []
+
+    def test_to_dict_values_and_json(self) -> None:
+        h = Headers({"x-a": "café", "m": ["1", "日本"]})
+        assert h.to_dict() == {"x-a": "café", "m": ["1", "日本"]}
+        assert parse_json(stringify(h)) == {"x-a": "café", "m": ["1", "日本"]}
+
+    def test_repr_eval_round_trip(self) -> None:
+        h = Headers({"x-a": "café", "m": ["1", "2"], "q": "a\"b'c"})
+        assert (
+            repr(h) == """Headers({"x-a": "café", "m": ["1", "2"], "q": "a\\"b'c"})"""
+        )
+        assert eval(repr(h)) == h
+
+    def test_bad_header_name_raises_value_error(self) -> None:
+        with pytest.raises(ValueError, match="invalid-header-name"):
+            Headers({"bad name": "v"})
+
+    @pytest.mark.parametrize("value", ["a\nb", "a\x00b", "café\r\n"])
+    def test_control_chars_raise_value_error(self, value: str) -> None:
+        with pytest.raises(ValueError, match="invalid-header-value"):
+            Headers({"x-a": value})

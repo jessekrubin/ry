@@ -2,9 +2,13 @@
 //!
 //! Used for the py-conversions mod
 
+use std::borrow::Cow;
+use std::fmt;
 use std::ops::Deref;
+use std::str::FromStr;
 
 use http::{HeaderMap, HeaderValue};
+use ryo3_core::repr::PyStrRepr;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PyHttpHeaderMap(pub(crate) HeaderMap<HeaderValue>);
@@ -101,6 +105,73 @@ impl From<http::HeaderName> for PyHttpHeaderName {
 impl From<HeaderValue> for PyHttpHeaderValue {
     fn from(h: HeaderValue) -> Self {
         Self(h)
+    }
+}
+
+impl FromStr for PyHttpHeaderValue {
+    type Err = http::header::InvalidHeaderValue;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        HeaderValue::from_bytes(s.as_bytes()).map(Self)
+    }
+}
+
+pub(crate) struct PyHttpHeaderValues<'a>(pub(crate) http::header::GetAll<'a, HeaderValue>);
+
+impl<'a> PyHttpHeaderValues<'a> {
+    pub(crate) fn ready2mingle(&self) -> Option<PyHttpHeaderValueRef<'a>> {
+        let mut iter = self.iter();
+        match (iter.next(), iter.next()) {
+            (Some(v), None) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = PyHttpHeaderValueRef<'a>> + use<'a> {
+        self.0.iter().map(PyHttpHeaderValueRef)
+    }
+}
+
+impl fmt::Display for PyHttpHeaderValues<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(v) = self.ready2mingle() {
+            return write!(f, "{}", PyStrRepr::new(&v.decode()));
+        }
+        f.write_str("[")?;
+        for (i, v) in self.iter().enumerate() {
+            if i > 0 {
+                f.write_str(", ")?;
+            }
+            write!(f, "{}", PyStrRepr::new(&v.decode()))?;
+        }
+        f.write_str("]")
+    }
+}
+
+/// eval-able python dict literal
+impl fmt::Display for PyHttpHeaderMapRef<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("{")?;
+        for (i, key) in self.0.keys().enumerate() {
+            if i > 0 {
+                f.write_str(", ")?;
+            }
+            let values = PyHttpHeaderValues(self.0.get_all(key));
+            write!(f, "{}: {values}", PyStrRepr::new(key.as_str()))?;
+        }
+        f.write_str("}")
+    }
+}
+
+impl<'a> PyHttpHeaderValueRef<'a> {
+    /// header value as a str ~ fallback to good old latin1
+    #[must_use]
+    pub fn decode(&self) -> Cow<'a, str> {
+        let bytes = self.0.as_bytes();
+        match std::str::from_utf8(bytes) {
+            Ok(s) => Cow::Borrowed(s),
+            Err(_) => Cow::Owned(bytes.iter().map(|&b| char::from(b)).collect()),
+        }
     }
 }
 
