@@ -9,6 +9,8 @@
 
 ## v0.0.114 [unreleased]
 
+- `ryo3-jiff`
+  - update to v1.1.0
 - `ryo3-regex`
   - REMOVED (deprecated):
     - `Regex.findall` => `Regex.find_all`
