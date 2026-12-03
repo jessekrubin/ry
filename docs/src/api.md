@@ -6229,13 +6229,7 @@ def quick_maths() -> t.Literal[3]:
 ```python
 """ryo3-regex ~ types"""
 
-import sys
 import typing as t
-
-if sys.version_info >= (3, 13):
-    from warnings import deprecated
-else:
-    from typing_extensions import deprecated
 
 
 @t.final
@@ -6259,10 +6253,6 @@ class Regex:
     def test(self, haystack: str) -> bool: ...
     def find(self, haystack: str) -> tuple[int, int] | None: ...
     def find_all(self, haystack: str) -> list[tuple[int, int]]: ...
-    @deprecated(
-        "`Regex.findall` is deprecated; use `Regex.find_all` instead [removal: v0.0.114]"
-    )
-    def findall(self, haystack: str) -> list[tuple[int, int]]: ...
     def replace(self, haystack: str, replacement: str) -> str: ...
     def replace_all(self, haystack: str, replacement: str) -> str: ...
     def split(self, haystack: str) -> list[str]: ...
