@@ -177,12 +177,6 @@ impl RyHeaders {
         PyTuple::new(py, [dict])
     }
 
-    /// Return struct Debug-string
-    #[must_use]
-    fn __dbg__(&self) -> String {
-        format!("{self:?}")
-    }
-
     #[must_use]
     fn __repr__(&self) -> String {
         format!("{self}")
