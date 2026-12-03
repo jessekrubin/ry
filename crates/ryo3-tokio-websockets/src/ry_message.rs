@@ -9,6 +9,7 @@ use pyo3::types::{PyDict, PyString, PyTuple};
 use ryo3_bytes::{ReadableBuffer, RyBytes};
 use ryo3_core::PyTryFrom;
 use ryo3_core::macros::{py_type_err, py_value_err, py_value_error};
+use ryo3_core::repr::{PyBytesRepr, PyStrRepr};
 use tokio_websockets::Message;
 
 use crate::PyWebSocketMessageKind;
@@ -287,22 +288,27 @@ impl RyWsMessage {
 impl std::fmt::Display for RyWsMessage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if let Some(text) = self.0.as_text() {
-            write!(f, "WsMessage.text({text:?})")
-        } else if let Some((code, reason)) = self.0.as_close() {
-            write!(
-                f,
-                "WsMessage.close(code={}, reason={reason:?})",
-                u16::from(code)
-            )
-        } else if self.0.is_binary() {
-            write!(f, "WsMessage.binary({:?})", self.payload_bytes())
-        } else if self.0.is_ping() {
-            write!(f, "WsMessage.ping({:?})", self.payload_bytes())
-        } else if self.0.is_pong() {
-            write!(f, "WsMessage.pong({:?})", self.payload_bytes())
-        } else {
-            write!(f, "WsMessage(unknown)")
+            return write!(f, "WsMessage.text({})", PyStrRepr::new(text));
         }
+        if let Some((code, reason)) = self.0.as_close() {
+            let reason = PyStrRepr::new(reason);
+            return write!(
+                f,
+                "WsMessage.close(code={}, reason={reason})",
+                u16::from(code)
+            );
+        }
+        let kind = if self.0.is_binary() {
+            "binary"
+        } else if self.0.is_ping() {
+            "ping"
+        } else if self.0.is_pong() {
+            "pong"
+        } else {
+            return f.write_str("WsMessage(unknown)");
+        };
+        let payload = PyBytesRepr::new(self.0.as_payload());
+        write!(f, "WsMessage.{kind}({payload})")
     }
 }
 

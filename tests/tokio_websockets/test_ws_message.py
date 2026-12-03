@@ -174,3 +174,18 @@ def test_ws_message_len() -> None:
     assert len(ry.WsMessage.ping(b"pi")) == 2
     assert len(ry.WsMessage.pong()) == 0
     assert len(ry.WsMessage.close(1000, "bye")) == 2 + len(b"bye")
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        ry.WsMessage.text("\x1b'\"\\é"),
+        ry.WsMessage.close(1000, 'bye\x1b"'),
+        ry.WsMessage.binary(bytes(range(256))),
+        ry.WsMessage.binary(b"\x001"),
+        ry.WsMessage.ping(b"\x007"),
+        ry.WsMessage.pong(b"\x009"),
+    ],
+)
+def test_repr_round_trips(msg: ry.WsMessage) -> None:
+    assert eval(repr(msg), {"WsMessage": ry.WsMessage}) == msg

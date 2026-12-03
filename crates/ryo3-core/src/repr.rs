@@ -180,6 +180,45 @@ impl std::fmt::Display for PyStrRepr<'_> {
     }
 }
 
+/// Python `b"..."` repr of a byte slice (copy-pasta from `ryo3-bytes`)
+///
+/// `ryo3-bytes` doesn't depend on `ryo3-core` (this crate) thus the copy-pasta
+///
+/// ```
+/// use ryo3_core::repr::PyBytesRepr;
+///
+/// assert_eq!(PyBytesRepr::new(b"a\"b").to_string(), r#"b"a\"b""#);
+/// assert_eq!(PyBytesRepr::new(b"\x001").to_string(), r#"b"\x001""#);
+/// ```
+#[derive(Debug, Clone, Copy)]
+pub struct PyBytesRepr<'a>(&'a [u8]);
+
+impl<'a> PyBytesRepr<'a> {
+    #[inline]
+    #[must_use]
+    pub const fn new(b: &'a [u8]) -> Self {
+        Self(b)
+    }
+}
+
+impl std::fmt::Display for PyBytesRepr<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("b\"")?;
+        for &byte in self.0 {
+            match byte {
+                b'\\' => f.write_str(r"\\")?,
+                b'"' => f.write_str("\\\"")?,
+                b'\n' => f.write_str(r"\n")?,
+                b'\r' => f.write_str(r"\r")?,
+                b'\t' => f.write_str(r"\t")?,
+                0x20..=0x7E => f.write_char(byte as char)?,
+                _ => write!(f, "\\x{byte:02x}")?,
+            }
+        }
+        f.write_char('"')
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,6 +283,15 @@ mod tests {
         assert_eq!(raw(r"a\\"), r"r'a\\'");
         assert_eq!(raw(r"a\"), r"'a\\'");
         assert_eq!(raw(r"a\\\"), r"'a\\\\\\'");
+    }
+
+    #[test]
+    fn test_bytes() {
+        let r = |b: &[u8]| PyBytesRepr::new(b).to_string();
+        assert_eq!(r(b""), r#"b"""#);
+        assert_eq!(r(b"it's \"x\""), r#"b"it's \"x\"""#);
+        assert_eq!(r(b"\\\n\r\t"), r#"b"\\\n\r\t""#);
+        assert_eq!(r(b"\x001\x7f\xff"), r#"b"\x001\x7f\xff""#);
     }
 
     #[test]

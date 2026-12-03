@@ -105,8 +105,8 @@ impl RyFsPath {
         let path = self.path();
         // non-windows posix is a-ok and avoids alloc
         let posix_path = cfg_select! {
-            windows => { path.as_posix_str() }
-            _ => { path.to_string_lossy() }
+            windows => path.as_posix_str(),
+            _ => path.to_string_lossy(),
         };
         format!("FsPath({})", PyStrRepr::new(&posix_path).single_quote())
     }

@@ -29,6 +29,7 @@ use pyo3::types::{
 use reqwest::header::HeaderMap;
 use reqwest::multipart::Form;
 use ryo3_bytes::{ReadableBuffer, RyBytes};
+use ryo3_core::repr::PyStrRepr;
 use ryo3_core::sync::RyRwLock;
 use ryo3_core::{KwargsIter, PyIoResultExt};
 use ryo3_http::{PyHeadersLike, RyHeaders};
@@ -317,15 +318,15 @@ impl std::fmt::Display for RyFormPart {
         let inner = &*self.0;
         f.write_str("FormPart(")?;
         match &inner.value {
-            PartValue::Text(s) => write!(f, "{:?}", s.as_str())?,
+            PartValue::Text(s) => write!(f, "{}", PyStrRepr::new(s.as_str()))?,
             PartValue::Bytes(b) => write!(f, "{}", RyBytes::new(b.clone()))?,
-            PartValue::File(p) => write!(f, "Path({:?})", p.to_string_lossy())?,
+            PartValue::File(p) => write!(f, "Path({})", PyStrRepr::new(&p.to_string_lossy()))?,
         }
         if let Some(filename) = &inner.filename {
-            write!(f, ", filename={filename:?}")?;
+            write!(f, ", filename={}", PyStrRepr::new(filename))?;
         }
         if let Some(mime) = &inner.mime {
-            write!(f, ", mime={mime:?}")?;
+            write!(f, ", mime={}", PyStrRepr::new(mime.as_ref()))?;
         }
         if let Some(headers) = &inner.headers {
             write!(f, ", headers={:#}", RyHeaders::from(headers.clone()))?;
@@ -565,9 +566,10 @@ impl std::fmt::Display for RyFormData {
             if i > 0 {
                 f.write_str(", ")?;
             }
+            let name = PyStrRepr::new(name);
             match part.0.plain_text() {
-                Some(s) => write!(f, "({name:?}, {s:?})")?,
-                None => write!(f, "({name:?}, {part})")?,
+                Some(s) => write!(f, "({name}, {})", PyStrRepr::new(s))?,
+                None => write!(f, "({name}, {part})")?,
             }
         }
         f.write_char(']')?;

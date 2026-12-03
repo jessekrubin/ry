@@ -94,6 +94,11 @@ class TestFormPart:
         p = ry.FormPart(b"data", filename="x.csv", mime="text/csv")
         assert repr(p) == 'FormPart(Bytes(b"data"), filename="x.csv", mime="text/csv")'
 
+    def test_repr_escaping(self) -> None:
+        p = ry.FormPart('v\x1b"', filename='it"s\x01.txt')
+        assert repr(p) == r'FormPart("v\x1b\"", filename="it\"s\x01.txt")'
+        assert eval(repr(p), {"FormPart": ry.FormPart}) == p
+
     @pytest.mark.parametrize("value", [object(), None, ("x.csv", b"data"), {"a": 1}])
     def test_bad_value(self, value: t.Any) -> None:
         with pytest.raises(TypeError, match="invalid form-data value type"):
@@ -304,6 +309,11 @@ class TestFormData:
             repr(fd)
             == 'FormData([("a", "x"), ("f", FormPart(Bytes(b"d"), filename="f.bin"))], percent_encode="noop")'
         )
+
+    def test_repr_escaping(self) -> None:
+        fd = ry.FormData([("n\x01", "v\x1b"), ('q"', "\\")])
+        assert repr(fd) == r'FormData([("n\x01", "v\x1b"), ("q\"", "\\")])'
+        assert eval(repr(fd), {"FormData": ry.FormData}) == fd
 
 
 # =============================================================================
