@@ -190,3 +190,9 @@ def test_pattern_pickle(pattern_kwargs: _MatchKwargs | None) -> None:
     assert not (unpickled != p)
     assert repr(unpickled) == repr(p)
     assert hash(unpickled) == hash(p)
+
+
+@pytest.mark.parametrize("pattern", ['a"b*', r"x\\y*", "it's*"])
+def test_glob_pattern_repr_escaping(pattern: str) -> None:
+    p = ry.GlobPattern(pattern)
+    assert eval(repr(p), {"GlobPattern": ry.GlobPattern}) == p

@@ -2,7 +2,7 @@ use pyo3::BoundObject;
 use pyo3::prelude::*;
 
 use crate::RyBytes;
-use crate::ryo3_bytes::RyBuffer;
+use crate::ry_bytes::RyBuffer;
 
 /// Custom zero-copy bytes-like for extracting `&[u8]`
 #[derive(Debug)]

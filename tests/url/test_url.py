@@ -436,3 +436,9 @@ def test_is_special(
 def test_url_port(url_str: str, port: int | None) -> None:
     url = ry.URL(url_str)
     assert url.port == port
+
+
+def test_repr_quote_in_url() -> None:
+    url = ry.URL("http://example.com/it's")
+    assert repr(url) == r"URL('http://example.com/it\'s')"
+    assert eval(repr(url), {"URL": ry.URL}) == url

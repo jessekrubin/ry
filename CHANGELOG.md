@@ -7,8 +7,10 @@
 
 ---
 
-## v0.0.113 [unreleased]
+## v0.0.113 [2026-12-02]
 
+- MISC
+  - FIX: reprs that can be eval-ed that possibly contain any sort o string
 - `ryo3-http`
   - REMOVED:
     - `Headers.stringify()` => `ry.stringify(headers)`

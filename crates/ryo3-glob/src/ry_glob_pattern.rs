@@ -5,6 +5,7 @@ use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString, PyTuple};
 use ryo3_core::macros::{py_type_err, py_value_error};
+use ryo3_core::repr::PyStrRepr;
 
 #[pyclass(name = "GlobPattern", frozen, immutable_type, eq)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
@@ -217,7 +218,7 @@ impl RyGlobPattern {
 
 impl std::fmt::Display for RyGlobPattern {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "GlobPattern(\"{}\"", self.pattern)?;
+        write!(f, "GlobPattern({}", PyStrRepr::new(self.pattern.as_str()))?;
         if !self.options.case_sensitive {
             write!(f, ", case_sensitive=False")?;
         }
