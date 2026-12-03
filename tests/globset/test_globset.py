@@ -28,6 +28,29 @@ class TestReprs:
         assert globset.__module__ == "ry.ryo3"
 
 
+_PROBLEM_CHILDREN = [r"\*.txt", 'a"b*', r"x\\y", "it's*"]
+_EVAL_GLOBALS = {"Glob": ry.Glob, "GlobSet": ry.GlobSet, "Globster": ry.Globster}
+
+
+class TestReprEscaping:
+    @pytest.mark.parametrize("pattern", _PROBLEM_CHILDREN)
+    def test_glob_repr_evals(self, pattern: str) -> None:
+        glob = ry.Glob(pattern)
+        assert eval(repr(glob), _EVAL_GLOBALS) == glob
+
+    def test_glob_repr_escapes(self) -> None:
+        assert repr(ry.Glob('a"b*')) == r'Glob("a\"b*")'
+        assert repr(ry.Glob(r"\*.txt")) == r'Glob("\\*.txt")'
+
+    def test_globset_repr_evals(self) -> None:
+        globset = ry.GlobSet(*_PROBLEM_CHILDREN)
+        assert eval(repr(globset), _EVAL_GLOBALS).patterns == globset.patterns
+
+    def test_globster_repr_evals(self) -> None:
+        globster = ry.globster(*_PROBLEM_CHILDREN)
+        assert eval(repr(globster), _EVAL_GLOBALS).patterns == globster.patterns
+
+
 class TestGlob:
     def test_negative_glob_strips_bang_for_matcher(self) -> None:
         with pytest.raises(
@@ -236,3 +259,47 @@ class TestGlobster:
         assert loaded("file.PY")
         assert not loaded("skip.py")
         assert not loaded("file.exe")
+
+
+class TestHash:
+    def test_glob_hash(self) -> None:
+        a, b = ry.Glob("*.py"), ry.Glob("*.py")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert len({a, b, ry.Glob("*.txt")}) == 2
+        ci = ry.Glob("*.py", case_insensitive=True)
+        assert ci != a
+        assert len({a, ci}) == 2
+
+    def test_globset_eq_hash(self) -> None:
+        a = ry.GlobSet("*.py", "*.txt")
+        b = ry.GlobSet("*.py", "*.txt")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert {a: 1}[b] == 1
+        assert a != ry.GlobSet("*.txt", "*.py")  # order matters
+        assert a != ry.GlobSet("*.py", "*.txt", case_insensitive=True)
+
+    def test_globster_eq_hash(self) -> None:
+        a = ry.globster("*.py", "!keep.py")
+        b = ry.globster("*.py", "!keep.py")
+        assert a == b
+        assert hash(a) == hash(b)
+        assert {a: 1}[b] == 1
+        assert a != ry.globster("*.py")
+        assert ry.globster("*.py") != ry.globster("*.py", case_insensitive=True)
+
+    @pytest.mark.parametrize(
+        "obj",
+        [
+            ry.Glob("*.py", case_insensitive=True),
+            ry.GlobSet("*.py", ry.Glob("*.TXT", case_insensitive=True)),
+            ry.globster("*.py", "!keep.py", ry.Glob("*.md")),
+        ],
+    )
+    def test_hash_survives_pickle(
+        self, obj: ry.Glob | ry.GlobSet | ry.Globster
+    ) -> None:
+        loaded = pickle.loads(pickle.dumps(obj))
+        assert loaded == obj
+        assert hash(loaded) == hash(obj)

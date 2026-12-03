@@ -1,8 +1,11 @@
+use std::hash::{Hash, Hasher};
+
 use ::globset::GlobSetBuilder;
 use pyo3::prelude::*;
 use pyo3::types::{PyTuple, PyTupleMethods};
 use ryo3_core::PyCastExactOpt;
 use ryo3_core::macros::{py_value_err, py_value_error};
+use ryo3_core::repr::PyStrRepr;
 use ryo3_core::types::PathLike;
 
 use crate::globster::Globster;
@@ -11,12 +14,24 @@ use crate::py_args::VarArgs;
 use crate::ry_globster::GlobSource;
 use crate::{RyGlob, RyGlobster};
 
-#[pyclass(name = "GlobSet", frozen, immutable_type)]
+#[pyclass(name = "GlobSet", frozen, immutable_type, eq)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
 #[derive(Clone, Debug)]
 pub struct RyGlobSet {
     pub(crate) globset: globset::GlobSet,
     pub(crate) globs: Vec<RyGlob>,
+}
+
+impl PartialEq for RyGlobSet {
+    fn eq(&self, other: &Self) -> bool {
+        self.globs == other.globs
+    }
+}
+
+impl Hash for RyGlobSet {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.globs.hash(state);
+    }
 }
 
 #[pymethods]
@@ -75,6 +90,12 @@ impl RyGlobSet {
         format!("{self}")
     }
 
+    fn __hash__(&self) -> u64 {
+        let mut hasher = std::hash::DefaultHasher::new();
+        self.hash(&mut hasher);
+        hasher.finish()
+    }
+
     fn __getnewargs__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         PyTuple::new(py, self.globs.clone())
     }
@@ -129,7 +150,7 @@ impl std::fmt::Display for RyGlobSet {
                 write!(f, ", ")?;
             }
             if glob.options == default {
-                write!(f, "\"{}\"", glob.pattern)?;
+                write!(f, "{}", PyStrRepr::new(&glob.pattern))?;
             } else {
                 write!(f, "{glob}")?;
             }

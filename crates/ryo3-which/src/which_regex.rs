@@ -1,35 +1,17 @@
+use std::borrow::Borrow;
 use std::path::PathBuf;
 
 use pyo3::prelude::*;
-use pyo3::types::PyString;
-use ryo3_regex::{Regex, RyRegex};
 
-pub struct PyArgWhichRegex(Regex);
-
-impl FromPyObject<'_, '_> for PyArgWhichRegex {
-    type Error = PyErr;
-
-    fn extract(obj: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
-        if let Ok(regex) = obj.cast::<PyString>() {
-            let r = RyRegex::try_from(regex.to_str()?)?;
-            Ok(Self(r.re))
-        } else if let Ok(regex) = obj.cast_exact::<RyRegex>() {
-            Ok(Self(regex.get().re.clone()))
-        } else {
-            const EMSG: &str = "which-re: regex must be a string or a compiled regex";
-            Err(pyo3::exceptions::PyTypeError::new_err(EMSG))
-        }
-    }
-}
-
+#[expect(clippy::needless_pass_by_value, reason = "python extract")]
 #[pyfunction]
 #[pyo3(signature = (regex, path = None))]
 pub fn which_re(
     py: Python<'_>,
-    regex: PyArgWhichRegex,
+    regex: ryo3_regex::PyRegexLike,
     path: Option<&str>,
 ) -> PyResult<Vec<PathBuf>> {
-    let regex = regex.0;
+    let regex = regex.borrow();
     py.detach(move || match path {
         Some(p) => ::which::which_re_in(regex, Some(p)).map(Iterator::collect),
         None => ::which::which_re(regex).map(Iterator::collect),

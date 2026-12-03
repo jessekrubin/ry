@@ -1,6 +1,6 @@
 use crate::py_regex_options::PyRegexOptions;
 use pyo3::{IntoPyObjectExt, prelude::*, pybacked::PyBackedStr};
-use regex::{Regex, RegexBuilder, RegexSet, RegexSetBuilder};
+use regex::{Regex, RegexBuilder, RegexSet};
 use std::borrow::{Borrow, Cow};
 
 #[pyclass(name = "RegexSet", frozen, immutable_type, eq)]
@@ -23,21 +23,6 @@ impl From<RegexSet> for RyRegexSet {
             re,
             options: None,
         }
-    }
-}
-
-impl TryFrom<RegexSetBuilder> for RyRegexSet {
-    type Error = PyErr;
-
-    fn try_from(rb: RegexSetBuilder) -> Result<Self, Self::Error> {
-        rb.build()
-            .map(|re| Self {
-                re,
-                options: None,
-            })
-            .map_err(|e| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid regex: {e}"))
-            })
     }
 }
 

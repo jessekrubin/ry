@@ -1,9 +1,12 @@
+use std::hash::{Hash, Hasher};
+
 use ::globset::{Glob, GlobSetBuilder};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString, PyTuple};
 use ryo3_core::macros::{py_value_err, py_value_error};
+use ryo3_core::repr::PyStrRepr;
 use ryo3_core::types::PathLike;
 
 use crate::globster::Globster;
@@ -24,6 +27,14 @@ pub struct RyGlob {
 impl PartialEq for RyGlob {
     fn eq(&self, other: &Self) -> bool {
         self.glob.regex() == other.glob.regex() && self.options == other.options
+    }
+}
+
+// same fields as `eq`
+impl Hash for RyGlob {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.glob.regex().hash(state);
+        self.options.hash(state);
     }
 }
 
@@ -68,6 +79,12 @@ impl RyGlob {
 
     fn __repr__(&self) -> String {
         format!("{self}")
+    }
+
+    fn __hash__(&self) -> u64 {
+        let mut hasher = std::hash::DefaultHasher::new();
+        self.hash(&mut hasher);
+        hasher.finish()
     }
 
     fn __getnewargs_ex__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
@@ -141,7 +158,7 @@ impl RyGlob {
 
 impl std::fmt::Display for RyGlob {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Glob(\"{}\"", self.pattern)?;
+        write!(f, "Glob({}", PyStrRepr::new(&self.pattern))?;
         if self.options.is_case_insensitive() {
             write!(f, ", case_insensitive=True")?;
         }
