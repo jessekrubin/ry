@@ -7,6 +7,14 @@
 
 ---
 
+## v0.0.114 [unreleased]
+
+- `ryo3-regex`
+  - REMOVED (deprecated):
+    - `Regex.findall` => `Regex.find_all`
+
+---
+
 ## v0.0.113 [2026-12-02]
 
 - MISC
