@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 import ry
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from ry.ryo3 import DirEntry
 
 # this files  dirpath
@@ -39,3 +41,18 @@ def test_read_dir_concurrent() -> None:
         futs = [executor.submit(_process_direntry) for _ in range(total)]
         res = [f.result() for f in futs]
         assert len(res) == total
+
+
+def test_read_dir_repr_escaping(tmp_path: Path) -> None:
+    def _inner_test(r: str, name: str) -> str:
+        assert r.startswith(f"{name}(")
+        assert r.endswith(")")
+        return eval(r[len(name) + 1 : -1])  # type: ignore[no-any-return]
+
+    d = tmp_path / "it's"
+    d.mkdir()
+    (d / 'a"b').write_text("x")
+    rd = ry.read_dir(d)
+    assert _inner_test(repr(rd), "ReadDir") == str(d)
+    (entry,) = list(rd)
+    assert _inner_test(repr(entry), "DirEntry") == str(d / 'a"b')

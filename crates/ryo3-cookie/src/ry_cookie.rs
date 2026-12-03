@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use pyo3::BoundObject;
 use pyo3::prelude::*;
 use ryo3_core::macros::{py_value_err, py_value_error, pytodo};
+use ryo3_core::repr::PyStrRepr;
 use ryo3_std::time::RyDuration;
 
 use crate::PyCookieSameSite;
@@ -310,7 +311,9 @@ impl RyCookie {
 
 impl std::fmt::Display for RyCookie {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Cookie(\"{}\", \"{}\"", self.0.name(), self.0.value())?;
+        let name = PyStrRepr::new(self.0.name());
+        let value = PyStrRepr::new(self.0.value());
+        write!(f, "Cookie({name}, {value}")?;
         // this is the kw ordering...
         // expires = None,
         // http_only = None,
@@ -322,7 +325,7 @@ impl std::fmt::Display for RyCookie {
         // same_site = None,
         // secure = None,
         if let Some(domain) = self.0.domain() {
-            write!(f, ", domain=\"{domain}\"")?;
+            write!(f, ", domain={}", PyStrRepr::new(domain))?;
         }
 
         if let Some(expires) = self.0.expires() {
@@ -350,7 +353,7 @@ impl std::fmt::Display for RyCookie {
         }
 
         if let Some(path) = self.0.path() {
-            write!(f, ", path=\"{path}\"")?;
+            write!(f, ", path={}", PyStrRepr::new(path))?;
         }
 
         if let Some(same_site) = self.0.same_site() {

@@ -11,6 +11,7 @@ use pyo3::exceptions::{PyFileExistsError, PyFileNotFoundError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyTuple};
 use ryo3_bytes::{ReadableBuffer, RyBytes};
+use ryo3_core::repr::PyStrRepr;
 use ryo3_core::sync::RyMutex;
 use ryo3_core::types::{PathLike, PyUtf8Bytes};
 use ryo3_core::{FromPyOperand, PyCastExactOpt, PyIoResultExt, PyNotImplementedOr, PyOperandArg};
@@ -102,8 +103,12 @@ impl RyFsPath {
 
     fn __repr__(&self) -> String {
         let path = self.path();
-        let posix_path = path.posix_display();
-        format!("FsPath(\'{posix_path}\')")
+        // non-windows posix is a-ok and avoids alloc
+        let posix_path = cfg_select! {
+            windows => { path.as_posix_str() }
+            _ => { path.to_string_lossy() }
+        };
+        format!("FsPath({})", PyStrRepr::new(&posix_path).single_quote())
     }
 
     fn to_pathlib(&self) -> &Path {

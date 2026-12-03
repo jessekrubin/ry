@@ -232,3 +232,11 @@ class TestCookieProperties:
         max_age = c.max_age
         assert max_age is not None
         assert max_age == ry.Duration(secs=3600)
+
+
+def test_repr_escaping() -> None:
+    c = ry.Cookie("a", '"quoted"', path='/it"s', domain="example.com")
+    assert repr(c) == (
+        r'Cookie("a", "\"quoted\"", domain="example.com", path="/it\"s")'
+    )
+    assert eval(repr(c), {"Cookie": ry.Cookie}) == c

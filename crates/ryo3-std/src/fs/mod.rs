@@ -15,6 +15,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
 use ryo3_bytes::RyBytes;
 use ryo3_core::PyIoResultExt;
+use ryo3_core::repr::PyStrRepr;
 use ryo3_core::types::{PathLike, PyUtf8Bytes};
 use ryo3_macro_rules::py_type_err;
 
@@ -207,8 +208,8 @@ impl From<std::fs::DirEntry> for RyDirEntry {
 impl RyDirEntry {
     fn __repr__(&self) -> String {
         let path = self.0.path();
-        let path_disp = path.display();
-        format!("DirEntry('{path_disp}')")
+        let path = path.to_string_lossy();
+        format!("DirEntry({})", PyStrRepr::new(&path).single_quote())
     }
 
     #[must_use]
@@ -538,7 +539,7 @@ impl RyReadDir {
 impl std::fmt::Display for RyReadDir {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let path = self.path.to_string_lossy();
-        write!(f, "ReadDir(\"{path}\")")
+        write!(f, "ReadDir({})", PyStrRepr::new(&path))
     }
 }
 

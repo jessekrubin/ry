@@ -532,3 +532,9 @@ def test_read_text_unidecode_err(tmp_path: Path) -> None:
 
     with pytest.raises(UnicodeDecodeError, check=lambda e: e.start == 26):
         _t = rypath.read_text()
+
+
+@pytest.mark.parametrize("path", ["it's", 'a"b', "x\ny"])
+def test_repr_escaping(path: str) -> None:
+    p = ry.FsPath(path)
+    assert eval(repr(p), {"FsPath": ry.FsPath}) == p

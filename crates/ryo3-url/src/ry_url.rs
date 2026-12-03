@@ -6,6 +6,7 @@ use std::str::FromStr;
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyEllipsis, PyString, PyTuple};
+use ryo3_core::repr::PyStrRepr;
 use ryo3_core::{PyNotImplementedOr, PyOperandArg, pystr_read_fast};
 use ryo3_macro_rules::{py_type_err, py_type_error, py_value_error};
 
@@ -513,7 +514,8 @@ impl From<url::Url> for RyUrl {
 
 impl std::fmt::Display for RyUrl {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "URL(\'{}\')", self.0.as_str())
+        let url = PyStrRepr::new(self.0.as_str()).single_quote();
+        write!(f, "URL({url})")
     }
 }
 
