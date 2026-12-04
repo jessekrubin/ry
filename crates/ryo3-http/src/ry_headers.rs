@@ -2,7 +2,7 @@ use std::fmt::Display;
 use std::ops::Deref;
 use std::sync::{Arc, RwLockReadGuard, RwLockWriteGuard};
 
-use http::header::HeaderMap;
+use http::header::{HeaderMap, HeaderName};
 use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyIterator, PyList, PyTuple};
@@ -134,10 +134,7 @@ impl RyHeaders {
                 let other_inner = other.read();
                 update_headers_insert(&other_inner, &mut new_map)
             }
-            PyHeadersLike::Map(other) => {
-                let hm = other.into();
-                update_headers_insert(&hm, &mut new_map)
-            }
+            PyHeadersLike::Map(other) => update_headers_owned::<false>(other.into(), &mut new_map),
         }?;
         Ok(Self::from(new_map))
     }
@@ -154,10 +151,16 @@ impl RyHeaders {
     #[new]
     #[pyo3(signature = (headers = None, /, **kwargs))]
     fn py_new(headers: Option<PyHeadersLike>, kwargs: Option<PyHeadersLike>) -> PyResult<Self> {
-        let mut map = headers.map_or_else(HeaderMap::new, PyHeadersLike::into_header_map);
-        if let Some(kwargs) = kwargs {
-            update_headers_insert(&kwargs.into_header_map(), &mut map)?;
-        }
+        let map = match (headers, kwargs) {
+            (Some(headers), Some(kwargs)) => {
+                let mut map = headers.into_header_map();
+                update_headers_owned::<false>(kwargs.into_header_map(), &mut map)?;
+                map
+            }
+            (headers, kwargs) => headers
+                .or(kwargs)
+                .map_or_else(HeaderMap::new, PyHeadersLike::into_header_map),
+        };
         Ok(Self::from(map))
     }
 
@@ -337,11 +340,10 @@ impl RyHeaders {
             }
             PyHeadersLike::Map(other) => {
                 let hm = other.into();
-                let mut inner = self.write();
                 if append {
-                    update_headers_append(&hm, &mut inner)
+                    update_headers_owned::<true>(hm, &mut self.write())
                 } else {
-                    update_headers_insert(&hm, &mut inner)
+                    update_headers_owned::<false>(hm, &mut self.write())
                 }
             }
         }
@@ -480,6 +482,31 @@ fn update_headers_insert(src: &HeaderMap, dst: &mut HeaderMap) -> Result<(), PyM
         }
         for v in values {
             dst.try_append(key, v.clone())?;
+        }
+    }
+    Ok(())
+}
+
+fn update_headers_owned<const APPEND: bool>(
+    src: HeaderMap,
+    dst: &mut HeaderMap,
+) -> Result<(), PyMaxSizeReached> {
+    let mut key: Option<HeaderName> = None;
+    for (name, value) in src {
+        match name {
+            Some(name) => {
+                if APPEND {
+                    dst.try_append(&name, value)?;
+                } else {
+                    dst.try_insert(&name, value)?;
+                }
+                key = Some(name);
+            }
+            None => {
+                if let Some(k) = &key {
+                    dst.try_append(k, value)?;
+                }
+            }
         }
     }
     Ok(())

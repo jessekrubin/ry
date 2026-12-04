@@ -154,34 +154,52 @@ impl<'a, const BYTES: bool> PyHttpHeaderValues<'a, BYTES> {
     }
 }
 
-impl fmt::Display for PyHttpHeaderValues<'_> {
+// TODO: all this stuff would be good for somet sort of PyRepr trait thingy
+/// python reprs; `Debug` so they plug into `debug_map`/`debug_list`
+struct HttpHeaderValueRepr<'a>(&'a HeaderValue);
+struct HttpHeaderValuesRepr<'a>(http::header::GetAll<'a, HeaderValue>);
+
+impl fmt::Debug for HttpHeaderValueRepr<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(v) = self.ready2mingle() {
-            return write!(f, "{}", PyStrRepr::new(&v.decode()));
+        fmt::Display::fmt(&PyStrRepr::new(&PyHttpHeaderValueRef(self.0).decode()), f)
+    }
+}
+
+impl fmt::Debug for HttpHeaderValuesRepr<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // one value -> "v"
+        // more -> ["a", "b"]
+        let mut it = self.0.iter();
+        match (it.next(), it.next()) {
+            (Some(v), None) => HttpHeaderValueRepr(v).fmt(f),
+            _ => f
+                .debug_list()
+                .entries(self.0.iter().map(HttpHeaderValueRepr))
+                .finish(),
         }
-        f.write_str("[")?;
-        for (i, v) in self.iter().enumerate() {
-            if i > 0 {
-                f.write_str(", ")?;
-            }
-            write!(f, "{}", PyStrRepr::new(&v.decode()))?;
-        }
-        f.write_str("]")
     }
 }
 
 /// eval-able python dict literal
 impl fmt::Display for PyHttpHeaderMapRef<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("{")?;
-        for (i, key) in self.0.keys().enumerate() {
-            if i > 0 {
-                f.write_str(", ")?;
-            }
-            let values = PyHttpHeaderValues(self.0.get_all(key));
-            write!(f, "{}: {values}", PyStrRepr::new(key.as_str()))?;
+        // `&str`'s Debug is already a valid python literal ~ RFC 9110
+        let map = self.0;
+        if map.len() == map.keys_len() {
+            f.debug_map()
+                .entries(
+                    map.iter()
+                        .map(|(k, v)| (k.as_str(), HttpHeaderValueRepr(v))),
+                )
+                .finish()
+        } else {
+            f.debug_map()
+                .entries(
+                    map.keys()
+                        .map(|k| (k.as_str(), HttpHeaderValuesRepr(map.get_all(k)))),
+                )
+                .finish()
         }
-        f.write_str("}")
     }
 }
 
