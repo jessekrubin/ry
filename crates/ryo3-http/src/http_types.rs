@@ -38,6 +38,8 @@ pub struct PyHttpHeaderName(pub(crate) http::HeaderName);
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct PyHttpHeaderNameRef<'a>(pub(crate) &'a http::HeaderName);
 
+pub(crate) struct PyMaxSizeReached(pub(crate) http::header::MaxSizeReached);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PyHttpHeaderValue(pub(crate) HeaderValue);
 
@@ -67,6 +69,12 @@ impl PyHttpVersion {
 // ============================================================================
 //  FROM ~ FROM ~ FROM ~ FROM ~ FROM ~ FROM ~ FROM ~ FROM ~ FROM ~ FROM ~ FROM
 // ============================================================================
+
+impl From<http::header::MaxSizeReached> for PyMaxSizeReached {
+    fn from(e: http::header::MaxSizeReached) -> Self {
+        Self(e)
+    }
+}
 
 impl From<HeaderMap> for PyHttpHeaderMap {
     fn from(h: HeaderMap) -> Self {

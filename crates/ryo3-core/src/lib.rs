@@ -3,9 +3,9 @@ mod cast;
 mod err;
 pub mod exceptions;
 mod ffi;
+mod py_convert;
 mod py_operand;
 mod py_parse;
-mod py_try_from;
 pub mod repr;
 pub mod sync;
 pub mod types;
@@ -17,9 +17,9 @@ pub use builtins::{
 pub use cast::{PyCastExactOpt, PyCastOpt};
 pub use err::{PyIoResultExt, map_py_overflow_err, map_py_runtime_err, map_py_value_err};
 pub use exceptions::{FeatureNotEnabledError, PanicError, UnreachableError};
+pub use py_convert::{PyTryFrom, PyTryInto};
 pub use py_operand::{FromPyOperand, PyOperandArg, PyOperandExt, PyOperandMatch};
 pub use py_parse::{PyFromStr, PyFromStrArg, PyParse, PyParseArg};
-pub use py_try_from::PyTryFrom;
 pub use types::{PyAsciiStr, PyAsciiString, PyNotImplementedOr, PyRichCmp};
 
 pub mod macros {

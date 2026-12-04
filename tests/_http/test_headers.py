@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import typing as t
 
 import pytest
 
@@ -315,12 +316,12 @@ class TestInputs:
 
     def test_not_a_mapping_type_error(self) -> None:
         with pytest.raises(TypeError, match="Mapping"):
-            Headers([("a", "b")])  # type: ignore[arg-type]
+            Headers([("a", "b")])  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     def test_bytes_subclass(self) -> None:
         class B(bytes): ...
 
-        h = Headers({B(b"a"): B(b"x")})  # type: ignore[dict-item]
+        h = Headers({B(b"a"): B(b"x")})  # type: ignore[dict-item]  # ty: ignore[invalid-argument-type]
         h["b"] = B(b"y")
         assert h.to_dict() == {"a": "x", "b": "y"}
 
@@ -343,7 +344,7 @@ class TestUnion:
 
     def test_unsupported_type_error(self) -> None:
         with pytest.raises(TypeError):
-            _ = Headers() | 1  # type: ignore[operator]
+            _ = Headers() | 1  # type: ignore[operator]  # ty: ignore[unsupported-operator]
 
     def test_ror(self) -> None:
         h = {"a": "1", "b": "2"} | Headers({"b": "3"})
@@ -366,3 +367,155 @@ class TestUnion:
         h = Headers({"set-cookie": "z=0"})
         h.update(Headers({"set-cookie": ["a=1", "b=2"]}))
         assert h.get_all("set-cookie") == ["a=1", "b=2"]
+
+
+class TestErrors:
+    # `http::HeaderMap` max-size is 32_768 * (3/4) which is 24_576
+    _MAX_ENTRIES: t.ClassVar[int] = (32_768 * 3) // 4  # 24_576
+    _TOO_MANY: t.ClassVar[dict[str, str]] = {
+        f"h{i}": "v" for i in range(_MAX_ENTRIES + 1)
+    }
+
+    def test_missing_key_getitem_keyerror(self) -> None:
+        with pytest.raises(KeyError, match="nope"):
+            _ = Headers({"a": "1"})["nope"]
+
+    def test_missing_key_delitem_keyerror(self) -> None:
+        h = Headers({"a": "1"})
+        with pytest.raises(KeyError):
+            del h["nope"]
+        del h["a"]
+        assert not h
+
+    def test_pop(self) -> None:
+        h = Headers({"a": "1", "b": "2"})
+        assert h.pop("a") == "1"
+        with pytest.raises(KeyError):
+            h.pop("a")
+        assert h.pop("a", None) is None
+        assert h.pop("a", "dflt") == "dflt"
+        assert h.pop("b", "dflt") == "2"
+        with pytest.raises(TypeError):
+            h.pop("a", 1, 2)  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
+
+    def test_remove_missing_is_none(self) -> None:
+        assert Headers().remove("nope") is None
+
+    def test_bytes_keys_on_reads(self) -> None:
+        h = Headers({"a": "1"})
+        assert h[b"a"] == "1"
+        assert h.get(b"a") == "1"
+        assert b"a" in h
+        assert h.contains_key(b"a")
+        assert h.get_all(b"a") == ["1"]
+        assert h.get_bytes(b"a") == b"1"
+        assert h.get_all_bytes(b"a") == [b"1"]
+        assert h.pop(b"a") == "1"
+
+    @pytest.mark.parametrize("key", ["a b", b"a b", b"\xff"])
+    def test_invalid_name_on_read_is_a_miss(self, key: str | bytes) -> None:
+        h = Headers({"a": "1"})
+        assert h.get(key) is None
+        assert key not in h
+        assert h.get_all(key) == []
+        assert h.remove(key) is None
+        with pytest.raises(KeyError):
+            _ = h[key]
+
+    def test_wrong_key_type(self) -> None:
+        h = Headers()
+        with pytest.raises(TypeError, match="header-name must be str or bytes"):
+            h.get(1)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        with pytest.raises(TypeError, match="header-name must be str or bytes"):
+            h[1] = "x"  # type: ignore[index]  # ty: ignore[invalid-assignment]
+
+    def test_wrong_value_type(self) -> None:
+        with pytest.raises(TypeError, match="header-value must be str or bytes"):
+            Headers()["a"] = 1  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+
+    def test_max_entries_boundary(self) -> None:
+        h = Headers({f"h{i}": "v" for i in range(self._MAX_ENTRIES)})
+        assert len(h) == self._MAX_ENTRIES
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            h["one-more"] = "v"
+
+    def test_too_many_dict(self) -> None:
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            Headers(self._TOO_MANY)
+
+    def test_too_many_kwargs(self) -> None:
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            Headers(**self._TOO_MANY)
+
+    def test_too_many_dict_and_kwargs(self) -> None:
+        half = {f"h{i}": "v" for i in range(self._MAX_ENTRIES // 2)}
+        more = {f"k{i}": "v" for i in range(self._MAX_ENTRIES // 2 + 1)}
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            Headers(half, **more)
+
+    def test_too_many_insert_append_or_update(self) -> None:
+        full = {f"h{i}": "v" for i in range(self._MAX_ENTRIES)}
+        h = Headers(full)
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            h["k"] = "v"
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            h.insert("k", "v")
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            h.append("k", "v")
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            _ = h | {"k": "v"}
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            _ = {"k": "v"} | h
+        with pytest.raises(OverflowError, match="header-size-limit-reached"):
+            h.update({"k": "v"})
+
+    def test_str_subclass_names(self) -> None:
+        import enum
+
+        class H(enum.StrEnum):
+            CT = "content-type"
+
+        h = Headers({H.CT: "a"})
+        h[H.CT] = "b"
+        h.append(H.CT, "c")
+        assert h.get_all(H.CT) == ["b", "c"]
+        assert H.CT in h
+        assert h.pop(H.CT) == "b"
+
+    def test_non_utf8_bytes_name_on_write(self) -> None:
+        with pytest.raises(ValueError, match="invalid-header-name"):
+            Headers()[b"\xff"] = "x"
+        with pytest.raises(ValueError, match="invalid-header-name"):
+            Headers({b"\xff": "x"})  # type: ignore[dict-item]  # ty: ignore[invalid-argument-type]
+
+    @pytest.mark.parametrize("key", ["nope", b"nope", b"\xff"])
+    def test_keyerror_holds_key(self, key: str | bytes) -> None:
+        h = Headers()
+        with pytest.raises(KeyError) as e:
+            _ = h[key]
+        assert e.value.args == (key,)
+        with pytest.raises(KeyError) as e:
+            del h[key]
+        assert e.value.args == (key,)
+        with pytest.raises(KeyError) as e:
+            h.pop(key)
+        assert e.value.args == (key,)
+
+    def test_keyerror_holds_original_object(self) -> None:
+        import enum
+
+        class H(enum.StrEnum):
+            NOPE = "nope"
+
+        with pytest.raises(KeyError) as e:
+            _ = Headers()[H.NOPE]
+        assert e.value.args[0] is H.NOPE
+
+    def test_lone_surrogate_name(self) -> None:
+        h = Headers({"a": "1"})
+        with pytest.raises(UnicodeEncodeError):
+            _ = h["\ud800"]
+        with pytest.raises(UnicodeEncodeError):
+            h.get("\ud800")
+        with pytest.raises(UnicodeEncodeError):
+            h["\ud800"] = "x"
