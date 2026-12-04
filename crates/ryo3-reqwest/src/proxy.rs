@@ -129,7 +129,7 @@ impl RyProxy {
                 self = self.no_proxy(np);
             }
             if let Some(h) = kwds.headers {
-                self = self.headers(ryo3_http::PyHeadersLike::Headers(h));
+                self = self.headers(ryo3_http::PyHeadersLike::Map(h.into_header_map().into()));
             }
         }
         self
@@ -206,7 +206,7 @@ impl RyProxy {
         Self { proxy, inner }
     }
 
-    fn headers(&self, headers: ryo3_http::PyHeadersLike) -> Self {
+    fn headers(&self, headers: ryo3_http::PyHeadersLike<'_, '_>) -> Self {
         let headers = RyHeaders::from(headers);
         let proxy = self.proxy.clone().headers(headers.py_read().clone());
         let mut inner = self.inner.clone();

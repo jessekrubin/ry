@@ -31,6 +31,9 @@ pub struct RyResponse {
 
     /// Response "head" data (status, headers, url, http-version, etc.)
     head: RyResponseHead,
+
+    /// Cached Python objects related to the response (e.g., headers)
+    py_obs: ResponseObjCache,
 }
 
 #[pyclass(name = "BlockingResponse", frozen, immutable_type)]
@@ -42,6 +45,14 @@ pub struct RyBlockingResponse {
 
     /// Response "head" data (status, headers, url, http-version, etc.)
     head: RyResponseHead,
+
+    /// Cached Python objects related to the response (e.g., headers)
+    py_obs: ResponseObjCache,
+}
+
+#[derive(Debug, Default)]
+struct ResponseObjCache {
+    py_header: std::sync::OnceLock<Py<RyHeaders>>,
 }
 
 #[derive(Debug)]
@@ -194,6 +205,7 @@ impl RyResponse {
         Self {
             head,
             body: RyMutex::new(body),
+            py_obs: ResponseObjCache::default(),
         }
     }
 
@@ -236,6 +248,7 @@ impl RyBlockingResponse {
         Self {
             head,
             body: RyMutex::new(body),
+            py_obs: ResponseObjCache::default(),
         }
     }
 
@@ -303,9 +316,12 @@ impl RyResponse {
     }
 
     #[getter]
-    fn headers(&self) -> RyHeaders {
-        let c = self.head.headers.clone();
-        RyHeaders::from(c)
+    fn headers(&self, py: Python<'_>) -> PyResult<Py<RyHeaders>> {
+        if let Some(h) = self.py_obs.py_header.get() {
+            return Ok(h.clone_ref(py));
+        }
+        let h = Py::new(py, RyHeaders::from(self.head.headers.py_read().clone()))?;
+        Ok(self.py_obs.py_header.get_or_init(|| h).clone_ref(py))
     }
 
     /// Return the content length of the response, if it is known or `None`.
@@ -544,9 +560,12 @@ impl RyBlockingResponse {
     }
 
     #[getter]
-    fn headers(&self) -> RyHeaders {
-        let c = self.head.headers.clone();
-        RyHeaders::from(c)
+    fn headers(&self, py: Python<'_>) -> PyResult<Py<RyHeaders>> {
+        if let Some(h) = self.py_obs.py_header.get() {
+            return Ok(h.clone_ref(py));
+        }
+        let h = Py::new(py, RyHeaders::from(self.head.headers.py_read().clone()))?;
+        Ok(self.py_obs.py_header.get_or_init(|| h).clone_ref(py))
     }
 
     /// Return the content length of the response, if it is known or `None`.

@@ -540,7 +540,7 @@ impl RyWebSocket {
     )]
     fn py_new(
         uri: UriLike,
-        headers: Option<PyHeadersLike>,
+        headers: Option<PyHeadersLike<'_, '_>>,
         max_payload_len: NonZeroUsize,
         frame_size: NonZeroUsize,
         flush_threshold: NonZeroUsize,
@@ -768,7 +768,7 @@ impl RyWebSocket {
 )]
 pub(crate) fn websocket(
     uri: UriLike,
-    headers: Option<PyHeadersLike>,
+    headers: Option<PyHeadersLike<'_, '_>>,
     flush_threshold: NonZeroUsize,
     frame_size: NonZeroUsize,
     max_payload_len: NonZeroUsize,

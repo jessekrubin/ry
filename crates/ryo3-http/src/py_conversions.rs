@@ -358,8 +358,12 @@ impl<'py> IntoPyObject<'py> for PyHttpHeaderValue {
 impl<'py> FromPyObject<'_, 'py> for PyHttpHeaderValue {
     type Error = pyo3::PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
-        use ryo3_core::PyCastOpt;
-        if let Some(pyb) = ob.cast_opt::<PyBytes>() {
+        use ryo3_core::{PyCastExactOpt, PyCastOpt};
+        if let Some(s) = ob.cast_exact_opt::<PyString>() {
+            ryo3_core::pystr_read_fast(s)?
+                .parse::<Self>()
+                .map_err(|e| py_value_error!("invalid-header-value: {e}"))
+        } else if let Some(pyb) = ob.cast_opt::<PyBytes>() {
             Self::try_from(pyb.as_bytes()).map_err(|e| py_value_error!("invalid-header-value: {e}"))
         } else if let Some(s) = ob.cast_opt::<PyString>() {
             s.to_str()?

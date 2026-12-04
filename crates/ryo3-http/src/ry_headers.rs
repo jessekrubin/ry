@@ -1,6 +1,5 @@
 use std::fmt::Display;
-use std::ops::Deref;
-use std::sync::{Arc, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{RwLockReadGuard, RwLockWriteGuard};
 
 use http::header::{HeaderMap, HeaderName};
 use pyo3::IntoPyObjectExt;
@@ -21,11 +20,17 @@ use crate::{PyHeadersLike, PyHttpHeaderMap};
 #[pyclass(name = "Headers", frozen, eq, mapping)]
 #[cfg_attr(any(not(Py_LIMITED_API), Py_3_14), pyo3(immutable_type))]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
-#[derive(Clone, Debug)]
-pub struct RyHeaders(pub Arc<RyRwLock<HeaderMap, false>>);
+#[derive(Debug)]
+pub struct RyHeaders(pub RyRwLock<HeaderMap, false>);
 
-impl Deref for RyHeaders {
-    type Target = Arc<RyRwLock<HeaderMap, false>>;
+impl Clone for RyHeaders {
+    fn clone(&self) -> Self {
+        Self::from(self.to_header_map())
+    }
+}
+
+impl std::ops::Deref for RyHeaders {
+    type Target = RyRwLock<HeaderMap, false>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -50,19 +55,16 @@ impl RyHeaders {
     }
 
     #[must_use]
-    pub fn clone_header_map(&self) -> HeaderMap {
+    pub fn to_header_map(&self) -> HeaderMap {
         self.read().clone()
     }
 
     #[must_use]
     pub fn into_header_map(self) -> HeaderMap {
-        match Arc::try_unwrap(self.0) {
-            Ok(lock) => lock
-                .0
-                .into_inner()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-            Err(shared) => shared.py_read().clone(),
-        }
+        self.0
+            .0
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn py_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
@@ -104,7 +106,7 @@ impl Eq for RyHeaders {}
 
 impl From<HeaderMap> for RyHeaders {
     fn from(hm: HeaderMap) -> Self {
-        Self(Arc::new(RyRwLock::new(hm)))
+        Self(RyRwLock::new(hm))
     }
 }
 
@@ -120,18 +122,12 @@ impl From<RyHeaders> for HeaderMap {
     }
 }
 
-impl From<Arc<RyRwLock<HeaderMap, false>>> for RyHeaders {
-    fn from(hm: Arc<RyRwLock<HeaderMap, false>>) -> Self {
-        Self(hm)
-    }
-}
-
 impl RyHeaders {
-    fn try_or(&self, other: PyHeadersLike) -> PyResult<Self> {
+    fn try_or(&self, other: PyHeadersLike<'_, '_>) -> PyResult<Self> {
         let mut new_map = self.read().clone();
         match other {
             PyHeadersLike::Headers(other) => {
-                let other_inner = other.read();
+                let other_inner = other.get().read();
                 update_headers_insert(&other_inner, &mut new_map)
             }
             PyHeadersLike::Map(other) => update_headers_owned::<false>(other.into(), &mut new_map),
@@ -139,7 +135,7 @@ impl RyHeaders {
         Ok(Self::from(new_map))
     }
 
-    fn try_ror(&self, other: PyHeadersLike) -> PyResult<Self> {
+    fn try_ror(&self, other: PyHeadersLike<'_, '_>) -> PyResult<Self> {
         let mut new_map = other.into_header_map();
         update_headers_insert(&self.read(), &mut new_map)?;
         Ok(Self::from(new_map))
@@ -150,7 +146,10 @@ impl RyHeaders {
 impl RyHeaders {
     #[new]
     #[pyo3(signature = (headers = None, /, **kwargs))]
-    fn py_new(headers: Option<PyHeadersLike>, kwargs: Option<PyHeadersLike>) -> PyResult<Self> {
+    fn py_new(
+        headers: Option<PyHeadersLike<'_, '_>>,
+        kwargs: Option<PyHeadersLike<'_, '_>>,
+    ) -> PyResult<Self> {
         let map = match (headers, kwargs) {
             (Some(headers), Some(kwargs)) => {
                 let mut map = headers.into_header_map();
@@ -327,10 +326,18 @@ impl RyHeaders {
     }
 
     #[pyo3(signature = (headers, *, append = false))]
-    fn update(&self, headers: PyHeadersLike, append: bool) -> Result<(), PyMaxSizeReached> {
+    fn update(&self, headers: PyHeadersLike<'_, '_>, append: bool) -> Result<(), PyMaxSizeReached> {
         match headers {
+            PyHeadersLike::Headers(other) if std::ptr::eq(other.get(), self) => {
+                if append {
+                    let snapshot = self.to_header_map();
+                    update_headers_owned::<true>(snapshot, &mut self.write())
+                } else {
+                    Ok(())
+                }
+            }
             PyHeadersLike::Headers(other) => {
-                let other_inner = other.read();
+                let other_inner = other.get().read();
                 let mut inner = self.write();
                 if append {
                     update_headers_append(&other_inner, &mut inner)
@@ -349,11 +356,17 @@ impl RyHeaders {
         }
     }
 
-    fn __or__(&self, other: PyOperandArg<PyHeadersOperand>) -> PyResult<PyNotImplementedOr<Self>> {
+    fn __or__(
+        &self,
+        other: PyOperandArg<PyHeadersOperand<'_, '_>>,
+    ) -> PyResult<PyNotImplementedOr<Self>> {
         other.try_map(|other| self.try_or(other.0?))
     }
 
-    fn __ror__(&self, other: PyOperandArg<PyHeadersOperand>) -> PyResult<PyNotImplementedOr<Self>> {
+    fn __ror__(
+        &self,
+        other: PyOperandArg<PyHeadersOperand<'_, '_>>,
+    ) -> PyResult<PyNotImplementedOr<Self>> {
         other.try_map(|other| self.try_ror(other.0?))
     }
 
