@@ -334,3 +334,24 @@ class TestProxy:
         assert str(p).startswith(expected_start)
         p2 = eval(repr(p), {"Proxy": ry.Proxy, "Headers": ry.Headers})
         assert p == p2
+
+
+def test_client_headers_non_ascii_str(
+    client_cls: type[_TClient],
+) -> None:
+    headers = client_cls(headers={"x-a": "café"}).config()["headers"]
+    assert headers is not None
+    assert headers["x-a"] == "café"
+
+
+def test_client_user_agent_non_ascii_str(
+    client_cls: type[_TClient],
+) -> None:
+    assert client_cls(user_agent="café/1.0").config()["user_agent"] == "café/1.0"
+
+
+def test_client_headers_bad_value_raises_value_error(
+    client_cls: type[_TClient],
+) -> None:
+    with pytest.raises(ValueError, match="invalid-header-value"):
+        client_cls(headers={"x-a": "a\nb"})

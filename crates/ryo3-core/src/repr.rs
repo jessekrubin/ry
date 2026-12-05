@@ -41,6 +41,7 @@ impl Quote {
 /// assert_eq!(PyStrRepr::new("it's").to_string(), r#""it's""#);
 /// assert_eq!(PyStrRepr::new("it's").quote(Quote::Single).to_string(), r"'it\'s'");
 /// assert_eq!(PyStrRepr::new("café").ascii(true).to_string(), r#""caf\xe9""#);
+/// assert_eq!(PyStrRepr::new("a\u{a0}b\u{85}").to_string(), r#""a\xa0b\x85""#);
 /// assert_eq!(PyStrRepr::new(r"\d+").prefer_raw(true).to_string(), r#"r"\d+""#);
 /// assert_eq!(PyStrRepr::new("a\nb").prefer_raw(true).to_string(), r#""a\nb""#);
 /// ```
@@ -136,6 +137,7 @@ impl<'a> PyStrRepr<'a> {
             '\\' => true,
             ' '..='~' => c == self.quote.as_char(),
             c if c.is_ascii() => true, // control chars + DEL
+            c if c.is_control() || c.is_whitespace() => true,
             _ => self.ascii,
         }
     }

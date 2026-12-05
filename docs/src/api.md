@@ -2039,6 +2039,8 @@ def train_case(string: str) -> str: ...
 import typing as t
 from collections.abc import Mapping
 
+_T = t.TypeVar("_T")
+
 # fmt: off
 HttpMethodLike: t.TypeAlias = t.Literal[
     "GET",     "get",
@@ -2061,7 +2063,7 @@ HttpVersionLike: t.TypeAlias = t.Literal[
 ]
 # fmt: on
 
-_TStandardHttpHeader: t.TypeAlias = t.Literal[
+_StandardHttpHeader: t.TypeAlias = t.Literal[
     "accept",
     "accept-charset",
     "accept-encoding",
@@ -2144,76 +2146,66 @@ _TStandardHttpHeader: t.TypeAlias = t.Literal[
     "x-frame-options",
     "x-xss-protection",
 ]
-_HeaderName: t.TypeAlias = _TStandardHttpHeader | str
-_HeaderValue: t.TypeAlias = str | t.Sequence[str]
+_HeaderName: t.TypeAlias = _StandardHttpHeader | str
+_HeaderKey: t.TypeAlias = _HeaderName | bytes
+_HeaderValue: t.TypeAlias = str | bytes
+_HeaderValues: t.TypeAlias = _HeaderValue | t.Sequence[_HeaderValue]
+_HeadersLike: t.TypeAlias = Mapping[_HeaderName, _HeaderValues]
 
 
 @t.final
 class Headers:
-    """python-ryo3-http `http::HeadersMap` wrapper"""
+    """python-ryo3-http `http::HeadersMap` wrapper
+
+    Values always come out as `str` (utf-8, or latin-1 if not valid utf-8);
+    use `get_bytes`/`get_all_bytes` for the raw bytes.
+    """
 
     def __new__(
         cls,
-        headers: Mapping[_HeaderName, _HeaderValue] | t.Self | None = None,
+        headers: _HeadersLike | t.Self | None = None,
         /,
-        **kwargs: _HeaderValue,
+        **kwargs: _HeaderValues,
     ) -> t.Self: ...
-
-    # =========================================================================
-    # STRING
-    # =========================================================================
-    def __dbg__(self) -> str: ...
-
-    # =========================================================================
-    # MAGIC METHODS
-    # =========================================================================
-    def __len__(self) -> int: ...
-    def __getitem__(self, key: _HeaderName, /) -> str: ...
-    def __setitem__(self, key: _HeaderName, value: str, /) -> None: ...
-    def __delitem__(self, key: _HeaderName, /) -> None: ...
-    def __contains__(self, key: _HeaderName, /) -> bool: ...
-    def __or__(self, other: t.Self | dict[str, str], /) -> t.Self: ...
-    def __ror__(self, other: t.Self | dict[str, str], /) -> t.Self: ...
-    def __iter__(self) -> t.Iterator[_HeaderName]: ...
-    def __bool__(self) -> bool: ...
-
-    # =========================================================================
-    # INSTANCE METHODS
-    # =========================================================================
-    def to_py(self) -> dict[str, str | t.Sequence[str]]: ...
-    def to_dict(self) -> dict[str, str | t.Sequence[str]]: ...
-    def append(self, key: _HeaderName, value: str) -> None: ...
+    def to_py(self) -> dict[str, str | list[str]]: ...
+    def to_dict(self) -> dict[str, str | list[str]]: ...
+    def append(self, key: _HeaderKey, value: _HeaderValue) -> bool: ...
     def clear(self) -> None: ...
-    def contains_key(self, key: _HeaderName) -> bool: ...
-    def get(self, key: _HeaderName) -> str | None: ...
-    def get_all(self, key: _HeaderName) -> list[str]: ...
-    def insert(self, key: _HeaderName, value: str) -> None: ...
+    def contains_key(self, key: _HeaderKey) -> bool: ...
+    def get(self, key: _HeaderKey) -> str | None: ...
+    def get_all(self, key: _HeaderKey) -> list[str]: ...
+    def get_bytes(self, key: _HeaderKey) -> bytes | None: ...
+    def get_all_bytes(self, key: _HeaderKey) -> list[bytes]: ...
+    def insert(self, key: _HeaderKey, value: _HeaderValue) -> str | None: ...
     def is_empty(self) -> bool: ...
     def keys(self) -> list[str]: ...
     def keys_len(self) -> int: ...
     def len(self) -> int: ...
-    def pop(self, key: _HeaderName) -> str: ...
-    def remove(self, key: _HeaderName) -> None: ...
+    @t.overload
+    def pop(self, key: _HeaderKey, /) -> str: ...
+    @t.overload
+    def pop(self, key: _HeaderKey, default: _T, /) -> str | _T: ...
+    def remove(self, key: _HeaderKey) -> str | None: ...
     def update(
-        self, headers: t.Self | dict[str, str], *, append: bool = False
+        self, headers: t.Self | _HeadersLike, *, append: bool = False
     ) -> None: ...
     def values(self) -> list[str]: ...
     @property
     def is_flat(self) -> bool: ...
+    def __getitem__(self, key: _HeaderKey, /) -> str: ...
+    def __setitem__(self, key: _HeaderKey, value: _HeaderValue, /) -> None: ...
+    def __delitem__(self, key: _HeaderKey, /) -> None: ...
+    def __iter__(self) -> t.Iterator[str]: ...
+    def __contains__(self, key: _HeaderKey, /) -> bool: ...
+    def __len__(self) -> int: ...
+    def __or__(self, other: t.Self | _HeadersLike, /) -> t.Self: ...
+    def __ror__(self, other: t.Self | _HeadersLike, /) -> t.Self: ...
+    def __bool__(self) -> bool: ...
 
 
 @t.final
 class HttpStatus:
     def __new__(cls, code: int) -> t.Self: ...
-    def __int__(self) -> int: ...
-    def __bool__(self) -> bool: ...
-    def __hash__(self) -> int: ...
-    def __eq__(self, other: object, /) -> bool: ...
-    def __ne__(self, other: object, /) -> bool: ...
-    def __lt__(self, other: t.Self | int, /) -> bool: ...
-    def __le__(self, other: t.Self | int, /) -> bool: ...
-    def __gt__(self, other: t.Self | int, /) -> bool: ...
-    def __ge__(self, other: t.Self | int, /) -> bool: ...
     def to_py(self) -> int: ...
     @property
     def reason(self) -> str: ...
@@ -2237,6 +2229,15 @@ class HttpStatus:
     def is_ok(self) -> bool: ...
     @property
     def ok(self) -> bool: ...
+    def __lt__(self, other: t.Self | int, /) -> bool: ...
+    def __le__(self, other: t.Self | int, /) -> bool: ...
+    def __eq__(self, other: object, /) -> bool: ...
+    def __ne__(self, other: object, /) -> bool: ...
+    def __gt__(self, other: t.Self | int, /) -> bool: ...
+    def __ge__(self, other: t.Self | int, /) -> bool: ...
+    def __hash__(self) -> int: ...
+    def __bool__(self) -> bool: ...
+    def __int__(self) -> int: ...
 
     # =========================================================================
     # CONST STATUS CODES
@@ -6276,7 +6277,13 @@ import ry
 from ry._types import Buffer, Unpack
 from ry.ryo3._cookie import Cookie
 from ry.ryo3._encoding_rs import Encoding
-from ry.ryo3._http import Headers, HttpMethodLike, HttpStatus, HttpVersionLike
+from ry.ryo3._http import (
+    Headers,
+    HttpMethodLike,
+    HttpStatus,
+    HttpVersionLike,
+    _HeadersLike,
+)
 from ry.ryo3._std import Duration, SocketAddr
 from ry.ryo3._url import URL
 
@@ -6297,7 +6304,7 @@ class _FormPartDict(t.TypedDict):
     value: _FormValue
     filename: t.NotRequired[str | None]
     mime: t.NotRequired[str | None]
-    headers: t.NotRequired[Headers | dict[str, str] | None]
+    headers: t.NotRequired[Headers | _HeadersLike | None]
 
 
 _FormInput: t.TypeAlias = _FormValue | _FormPartDict
@@ -6316,7 +6323,7 @@ _ResolveMapLike: t.TypeAlias = dict[str, t.Sequence[SocketAddr]]
 
 class RequestKwargs(t.TypedDict, total=False):
     body: _Body | None
-    headers: Headers | dict[str, str] | None
+    headers: Headers | _HeadersLike | None
     query: dict[str, t.Any] | t.Sequence[tuple[str, t.Any]] | None
     json: t.Any
     form: t.Any
@@ -6396,9 +6403,9 @@ class Client:
     def __new__(
         cls,
         *,
-        headers: dict[str, str] | Headers | None = None,
+        headers: _HeadersLike | Headers | None = None,
         cookies: bool = False,
-        user_agent: str | bool | None = None,
+        user_agent: str | Buffer | bool | None = None,
         timeout: Duration | None = None,
         connect_timeout: Duration | None = None,
         read_timeout: Duration | None = None,
@@ -6514,9 +6521,9 @@ class BlockingClient:
     def __new__(
         cls,
         *,
-        headers: dict[str, str] | Headers | None = None,
+        headers: _HeadersLike | Headers | None = None,
         cookies: bool = False,
-        user_agent: str | bool | None = None,
+        user_agent: str | Buffer | bool | None = None,
         timeout: Duration | None = None,
         connect_timeout: Duration | None = None,
         read_timeout: Duration | None = None,
@@ -6627,7 +6634,6 @@ class BlockingClient:
 @t.final
 class ReqwestError(Exception):
     def __new__(cls, *args: t.Any, **kwargs: t.Any) -> t.Self: ...
-    def __dbg__(self) -> str: ...
     def is_body(self) -> bool: ...
     def is_builder(self) -> bool: ...
     def is_connect(self) -> bool: ...
@@ -6890,7 +6896,7 @@ async def fetch(
     *,
     method: HttpMethodLike = "GET",
     body: _Body | None = None,
-    headers: Headers | dict[str, str] | None = None,
+    headers: Headers | _HeadersLike | None = None,
     query: dict[str, t.Any] | t.Sequence[tuple[str, t.Any]] | None = None,
     json: t.Any = None,
     form: t.Any = None,
@@ -6905,7 +6911,7 @@ def fetch_sync(
     *,
     method: HttpMethodLike = "GET",
     body: _Body | None = None,
-    headers: Headers | dict[str, str] | None = None,
+    headers: Headers | _HeadersLike | None = None,
     query: dict[str, t.Any] | t.Sequence[tuple[str, t.Any]] | None = None,
     json: t.Any = None,
     form: t.Any = None,
@@ -6958,7 +6964,7 @@ class Identity:
 class ProxyKwargs(t.TypedDict, total=False):
     basic_auth: tuple[str, str] | None
     no_proxy: str | None
-    headers: Headers | dict[str, str] | None
+    headers: Headers | _HeadersLike | None
 
 
 @t.final
@@ -6969,7 +6975,7 @@ class Proxy:
         ptype: t.Literal["http", "https", "all"] = "http",
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> t.Self: ...
     @staticmethod
@@ -6977,7 +6983,7 @@ class Proxy:
         url: URL | str,
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> Proxy: ...
     @staticmethod
@@ -6985,7 +6991,7 @@ class Proxy:
         url: URL | str,
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> Proxy: ...
     @staticmethod
@@ -6993,7 +6999,7 @@ class Proxy:
         url: URL | str,
         *,
         basic_auth: tuple[str, str] | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         no_proxy: str | None = None,
     ) -> Proxy: ...
     # -------------------------------------------------------------------------
@@ -7001,7 +7007,7 @@ class Proxy:
     # -------------------------------------------------------------------------
     def basic_auth(self, username: str, password: str) -> Proxy: ...
     def no_proxy(self, url: str) -> Proxy: ...
-    def headers(self, headers: Headers | dict[str, str]) -> Proxy: ...
+    def headers(self, headers: Headers | _HeadersLike) -> Proxy: ...
     # -------------------------------------------------------------------------
     # DUNDERS
     # -------------------------------------------------------------------------
@@ -7028,7 +7034,7 @@ class FormPart:
         *,
         filename: str | None = None,
         mime: str | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
     ) -> t.Self: ...
     @property
     def value(self) -> str | ry.Bytes | Path: ...
@@ -7073,7 +7079,7 @@ class FormData:
         *,
         filename: str | None = None,
         mime: str | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
     ) -> None: ...
     def set(
         self,
@@ -7083,7 +7089,7 @@ class FormData:
         *,
         filename: str | None = None,
         mime: str | None = None,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
     ) -> None: ...
     def delete(self, name: str) -> None: ...
     def extend(self, other: _FormDataLike, /) -> None: ...
@@ -8850,7 +8856,7 @@ from types import TracebackType
 
 from ry import Bytes
 from ry._types import Buffer
-from ry.ryo3._http import Headers, HttpStatus
+from ry.ryo3._http import Headers, HttpStatus, _HeadersLike
 from ry.ryo3._std import Duration
 from ry.ryo3._url import URL
 
@@ -9043,7 +9049,7 @@ class WebSocket:
         cls,
         uri: URL | str,
         *,
-        headers: Headers | dict[str, str] | None = None,
+        headers: Headers | _HeadersLike | None = None,
         max_payload_len: int = 67_108_864,
         frame_size: int = 4_194_304,
         flush_threshold: int = 8_192,
@@ -9174,7 +9180,7 @@ class WebSocket:
 def websocket(
     uri: URL | str,
     *,
-    headers: Headers | dict[str, str] | None = None,
+    headers: Headers | _HeadersLike | None = None,
     close_timeout: _TimeoutLike | None = 10,
     recv_timeout: _TimeoutLike | None = None,
     flush_threshold: int = 8_192,

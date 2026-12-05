@@ -57,6 +57,14 @@ pub trait PyIntRead {
 
     /// read as `u128` or `None` if it doesn't fit (or is negative)
     fn read_u128(&self) -> Option<u128>;
+
+    /// read as `u8` or `None` if it doesn't fit (or is negative)
+    fn read_u8(&self) -> Option<u8> {
+        self.read_int().and_then(|v| match v {
+            PyIntValue::I64(i) => i.try_into().ok(),
+            PyIntValue::U64(u) => u.try_into().ok(),
+        })
+    }
 }
 
 impl PyIntRead for Borrowed<'_, '_, PyInt> {

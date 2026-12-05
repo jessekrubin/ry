@@ -3,7 +3,9 @@ use pyo3::prelude::*;
 use pyo3::types::PyMapping;
 mod http_types;
 mod py_conversions;
+mod py_header_key;
 mod py_headers_like;
+mod py_opt_arg;
 mod ry_headers;
 mod ry_http_status;
 

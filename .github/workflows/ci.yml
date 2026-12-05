@@ -175,8 +175,8 @@ jobs:
           options: -v ${{ github.workspace }}:/io -w /io -e TZ=America/Los_Angeles
           run: |
             set -e
-            apk add py3-pip py3-virtualenv tzdata
-            python3 -m virtualenv .venv
+            apk add python3 tzdata
+            python3 -m venv .venv
             source .venv/bin/activate
             pip install ry --no-index --find-links dist --force-reinstall
             pip install -r requirements.dev.txt
@@ -193,10 +193,10 @@ jobs:
           env: |
             TZ: America/Los_Angeles
           install: |
-            apk add py3-virtualenv tzdata
+            apk add python3 tzdata
           run: |
             set -e
-            python3 -m virtualenv .venv
+            python3 -m venv .venv
             source .venv/bin/activate
             pip install ry --no-index --find-links dist --force-reinstall
             python -m ry
