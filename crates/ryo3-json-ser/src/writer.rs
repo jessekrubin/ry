@@ -193,11 +193,31 @@ impl<F: JsonFormat> JsonWriter<F> {
 
     /// write quote + escaped string + quote
     #[inline]
+    #[expect(unsafe_code)]
     pub(crate) fn write_str(&mut self, v: &str) {
         // reserve worst case space for escaped string + quotes
         let reserve = (v.len().wrapping_mul(6)).wrapping_add(RESERVE_MIN);
         self.buf.reserve(reserve);
-        self.raw_byte(b'"');
+        // SAFETY: reserved len*6 + 64 (look up)
+        unsafe { self.raw_byte_unchecked(b'"') };
+        let b = v.as_bytes();
+        if b.len() < 8
+            && let Some(w) = escape::pack_unescaped_u64(b)
+        {
+            // small str (most keys): one 8 byte load/store/check
+            // SAFETY: >= 64 bytes of space reserved above
+            unsafe {
+                let len = self.buf.len();
+                self.buf
+                    .as_mut_ptr()
+                    .add(len)
+                    .cast::<u64>()
+                    .write_unaligned(w.to_le());
+                self.buf.set_len(len + b.len());
+                self.raw_byte_unchecked(b'"');
+            }
+            return;
+        }
         escape::escape_into_swar_u64(v, &mut self.buf);
         self.raw_byte(b'"');
     }

@@ -7,8 +7,9 @@ use crate::errors::pyerr2sererr;
 use crate::ob_type::PyObType;
 use crate::ser::py_types::{
     PyBoolSerializer, PyBytesLikeSerializer, PyDateSerializer, PyDateTimeSerializer,
-    PyDictSerializer, PyFloatSerializer, PyIntSerializer, PyNoneSerializer, PyStrSerializer,
-    PyTimeDeltaSerializer, PyTimeSerializer, PyUnknownSerializer, PyUuidSerializer,
+    PyDictSerializer, PyEmpty, PyFloatSerializer, PyIntSerializer, PyNoneSerializer,
+    PyStrSerializer, PyTimeDeltaSerializer, PyTimeSerializer, PyUnknownSerializer,
+    PyUuidSerializer,
 };
 #[cfg(any(
     feature = "ryo3-http",
@@ -25,6 +26,11 @@ use crate::serde_err_recursion;
 macro_rules! serialize_seq_element {
     ($ob_type:expr, $seq:expr, $self:expr, $element:expr) => {
         match $ob_type {
+            PyObType::List | PyObType::Tuple | PyObType::Dict
+                if let Some(empty) = PyEmpty::new($ob_type, $element) =>
+            {
+                $seq.serialize_element(&empty)?;
+            }
             PyObType::None | PyObType::Ellipsis => {
                 $seq.serialize_element(&PyNoneSerializer::new())?;
             }

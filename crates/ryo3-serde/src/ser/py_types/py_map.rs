@@ -7,7 +7,7 @@ use crate::constants::{Depth, MAX_DEPTH};
 use crate::errors::pyerr2sererr;
 use crate::ob_type::PyObType;
 use crate::ser::py_types::{
-    PyBoolSerializer, PyBytesLikeSerializer, PyDateSerializer, PyDateTimeSerializer,
+    PyBoolSerializer, PyBytesLikeSerializer, PyDateSerializer, PyDateTimeSerializer, PyEmpty,
     PyFloatSerializer, PyFrozenSetSerializer, PyIntSerializer, PyListSerializer,
     PyMappingKeySerializer, PyNoneSerializer, PySetSerializer, PyStrSerializer,
     PyTimeDeltaSerializer, PyTimeSerializer, PyTupleSerializer, PyUnknownSerializer,
@@ -63,6 +63,11 @@ where
 macro_rules! serialize_map_value {
     ($ob_type:expr, $map:expr, $self:expr, $value:expr) => {
         match $ob_type {
+            PyObType::List | PyObType::Tuple | PyObType::Dict
+                if let Some(empty) = PyEmpty::new($ob_type, $value) =>
+            {
+                $map.serialize_value(&empty)?;
+            }
             PyObType::None | PyObType::Ellipsis => {
                 $map.serialize_value(&PyNoneSerializer::new())?;
             }
