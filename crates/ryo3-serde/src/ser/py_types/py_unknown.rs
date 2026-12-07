@@ -63,7 +63,7 @@ where
                 PyAnySerializer::new_with_depth(r.as_borrowed(), self.ctx, self.depth);
             any_serializer.serialize(serializer)
         } else {
-            serde_err!("{} is not json-serializable", any_repr(self.obj))
+            serde_err!("{} is not serializable", any_repr(self.obj))
         }
     }
 }

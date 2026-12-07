@@ -121,6 +121,18 @@ const fn json_escapable_mask(x: u64) -> u64 {
     (lt32_or_eq34 | eq92) & is_ascii
 }
 
+/// `b` (< 8 bytes) packed into one le-word, or `None` if anything in it needs escaping
+#[inline]
+pub(crate) fn pack_unescaped_u64(b: &[u8]) -> Option<u64> {
+    debug_assert!(b.len() < 8, "pack_unescaped is for < 8 bytes");
+    let len_mask = (1u64 << (8 * b.len())) - 1;
+    let w = b
+        .iter()
+        .rev()
+        .fold(0u64, |acc, &c| (acc << 8) | u64::from(c));
+    (json_escapable_mask(w) & len_mask == 0).then_some(w)
+}
+
 /// JSON escape `&str` (swar)
 ///
 /// flat on purpose; splitting it into helpers benched slower

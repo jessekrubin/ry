@@ -3,6 +3,7 @@ use serde_core::ser;
 
 use super::{JsonFormat, JsonFormatCompact, JsonFormatPretty, JsonSerError, JsonWriter, Result};
 
+// TODO: BENCH AND POSSIBLY MAKE SMALLER?
 const DEFAULT_CAPACITY: usize = 4096;
 
 /// JSON serialize compact
@@ -343,7 +344,8 @@ impl<F: JsonFormat> ser::SerializeSeq for Container<'_, F> {
     type Ok = ();
     type Error = JsonSerError;
 
-    #[inline]
+    #[expect(clippy::inline_always, reason = "i did profile it")]
+    #[inline(always)]
     fn serialize_element<T: ?Sized + ser::Serialize>(&mut self, value: &T) -> Result<()> {
         self.ser.w.elem_begin();
         value.serialize(&mut *self.ser)?;
@@ -410,18 +412,31 @@ impl<F: JsonFormat> ser::SerializeMap for Container<'_, F> {
     type Ok = ();
     type Error = JsonSerError;
 
-    #[inline]
+    #[expect(clippy::inline_always, reason = "profiled it")]
+    #[inline(always)]
     fn serialize_key<T: ?Sized + ser::Serialize>(&mut self, key: &T) -> Result<()> {
         self.ser.w.elem_begin();
         key.serialize(MapKey(self.ser))
     }
 
-    #[inline]
+    #[expect(clippy::inline_always, reason = "profiled it")]
+    #[inline(always)]
     fn serialize_value<T: ?Sized + ser::Serialize>(&mut self, value: &T) -> Result<()> {
         self.ser.w.colon();
         value.serialize(&mut *self.ser)?;
         self.ser.w.comma();
         Ok(())
+    }
+
+    #[expect(clippy::inline_always, reason = "profiled it")]
+    #[inline(always)]
+    fn serialize_entry<K, V>(&mut self, key: &K, value: &V) -> Result<()>
+    where
+        K: ?Sized + ser::Serialize,
+        V: ?Sized + ser::Serialize,
+    {
+        self.serialize_key(key)?;
+        self.serialize_value(value)
     }
 
     #[inline]

@@ -257,9 +257,9 @@ impl PyTypeCache {
         ptr == self.string
     }
 
-    #[inline]
+    #[expect(clippy::inline_always, reason = "i did profile it")]
+    #[inline(always)]
     pub(crate) fn ptr2type(&self, ptr: usize) -> PyObType {
-        // --- hot builtins ---
         py_obj_ptr!(self, ptr, string, String);
         py_obj_ptr!(self, ptr, int, Int);
         py_obj_ptr!(self, ptr, bool, Bool);
@@ -267,6 +267,11 @@ impl PyTypeCache {
         py_obj_ptr!(self, ptr, float, Float);
         py_obj_ptr!(self, ptr, list, List);
         py_obj_ptr!(self, ptr, dict, Dict);
+        self.ptr2type_cold(ptr)
+    }
+
+    #[inline(never)]
+    fn ptr2type_cold(&self, ptr: usize) -> PyObType {
         py_obj_ptr!(self, ptr, datetime, DateTime);
         py_obj_ptr!(self, ptr, tuple, Tuple);
         py_obj_ptr!(self, ptr, date, Date);

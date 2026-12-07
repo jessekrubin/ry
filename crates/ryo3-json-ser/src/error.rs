@@ -2,6 +2,7 @@
 use serde_core::ser::{self};
 
 pub(crate) type Result<T> = core::result::Result<T, JsonSerError>;
+
 #[derive(Debug)]
 pub struct JsonSerError {
     kind: Box<JsonSerErrorKind>,
