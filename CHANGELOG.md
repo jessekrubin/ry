@@ -7,7 +7,7 @@
 
 ---
 
-## v0.0.114 [unreleased]
+## v0.0.114 [2026-12-07]
 
 - `ryo3-jiff`
   - update to `v1.1.0`
