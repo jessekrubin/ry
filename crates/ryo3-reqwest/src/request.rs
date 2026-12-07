@@ -242,9 +242,11 @@ fn extract_kwargs<const BLOCKING: bool>(
         .map(Duration::from);
     let headers = dict
         .get_item(pyo3::intern!(py, "headers"))?
-        .map(|h| h.extract::<PyHeadersLike>())
-        .transpose()?
-        .map(PyHeadersLike::into_header_map);
+        .map(|h| {
+            h.extract::<PyHeadersLike>()
+                .map(PyHeadersLike::into_header_map)
+        })
+        .transpose()?;
     let basic_auth: Option<PyBasicAuth> = dict
         .get_item(pyo3::intern!(py, "basic_auth"))?
         .map(|b| b.extract())

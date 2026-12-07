@@ -1,10 +1,11 @@
 use std::fmt;
 
-use http::{HeaderMap, HeaderValue};
-use serde::ser::SerializeSeq;
+use http::HeaderMap;
 use serde::{Deserializer, de};
 
-use crate::http_types::{PyHttpHeaderMap, PyHttpHeaderNameRef};
+use crate::http_types::{
+    PyHttpHeaderMap, PyHttpHeaderMapRef, PyHttpHeaderNameRef, PyHttpHeaderValue, PyHttpHeaderValues,
+};
 use crate::{RyHeaders, RyHttpStatus};
 
 impl<'de> serde::Deserialize<'de> for RyHttpStatus {
@@ -38,39 +39,18 @@ impl serde::Serialize for RyHeaders {
     where
         S: serde::Serializer,
     {
-        let header_map = self.read();
-        let header_map_ref = HttpHeaderMapRef(&header_map);
-        header_map_ref.serialize(serializer)
+        PyHttpHeaderMapRef(&self.read()).serialize(serializer)
     }
 }
 
-#[derive(Debug)]
-pub(crate) struct HeaderValuesRef<'a>(http::header::GetAll<'a, HeaderValue>);
-
-impl serde::Serialize for HeaderValuesRef<'_> {
+impl serde::Serialize for PyHttpHeaderValues<'_> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        let values = self.0.iter().collect::<Vec<_>>();
-        if values.len() == 1 {
-            let value = values[0];
-            if let Ok(s) = value.to_str() {
-                serializer.serialize_str(s)
-            } else {
-                let bytes = value.as_bytes();
-                serializer.serialize_bytes(bytes)
-            }
-        } else {
-            let mut seq = serializer.serialize_seq(Some(values.len()))?;
-            for value in &values {
-                if let Ok(s) = value.to_str() {
-                    seq.serialize_element(s)?;
-                } else {
-                    seq.serialize_element(value.as_bytes())?;
-                }
-            }
-            seq.end()
+        match self.ready2mingle() {
+            Some(v) => serializer.serialize_str(&v.decode()),
+            None => serializer.collect_seq(self.iter().map(|v| v.decode())),
         }
     }
 }
@@ -84,19 +64,16 @@ impl serde::Serialize for PyHttpHeaderNameRef<'_> {
     }
 }
 
-#[derive(Debug)]
-pub(crate) struct HttpHeaderMapRef<'a>(pub &'a HeaderMap);
-impl serde::Serialize for HttpHeaderMapRef<'_> {
+impl serde::Serialize for PyHttpHeaderMapRef<'_> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        let mut keys = self.0.keys().collect::<Vec<_>>();
+        let mut keys = self.keys().collect::<Vec<_>>();
         keys.sort_unstable_by_key(|k| k.as_str());
-
         serializer.collect_map(
             keys.into_iter()
-                .map(|k| (PyHttpHeaderNameRef(k), HeaderValuesRef(self.0.get_all(k)))),
+                .map(|k| (PyHttpHeaderNameRef(k), PyHttpHeaderValues(self.get_all(k)))),
         )
     }
 }
@@ -129,17 +106,17 @@ impl<'de> de::Visitor<'de> for HeaderMapVisitor {
 
             match value {
                 HeaderValuesDe::One(value) => {
-                    let val = HeaderValue::from_str(&value).map_err(|e| {
+                    let val = value.parse::<PyHttpHeaderValue>().map_err(|e| {
                         de::Error::custom(format!("invalid header value for '{key}': {e}"))
                     })?;
-                    header_map.insert(name, val);
+                    header_map.insert(name, val.into());
                 }
                 HeaderValuesDe::Many(values) => {
                     for value in values {
-                        let val = HeaderValue::from_str(&value).map_err(|e| {
+                        let val = value.parse::<PyHttpHeaderValue>().map_err(|e| {
                             de::Error::custom(format!("invalid header value for '{key}': {e}"))
                         })?;
-                        header_map.append(name.clone(), val);
+                        header_map.append(name.clone(), val.into());
                     }
                 }
             }

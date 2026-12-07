@@ -33,10 +33,6 @@ impl RyReqwestError {
         Self(RyMutex::new(None))
     }
 
-    fn __dbg__(&self) -> String {
-        format!("{:?}", self.0)
-    }
-
     // Methods of reqwest::Error
     // - is_body
     // - is_builder
