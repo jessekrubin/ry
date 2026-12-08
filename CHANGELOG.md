@@ -6,6 +6,10 @@
 > ya; hit me up if you find a bug/breaking-change
 
 ---
+## v0.0.115 [unreleased]
+
+
+---
 
 ## v0.0.114 [2026-12-07]
 
