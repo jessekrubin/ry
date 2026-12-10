@@ -174,7 +174,7 @@ impl TryFrom<(&RyZonedDateTime, &RySpan)> for RyZonedDateTimeSeries {
 }
 
 macro_rules! impl_py_series_pymethods(
-    ($ry_series:ty, $ry_item:ty, $jiff_series:ty, $jiff_item:ty) => {
+    ($ry_series:ty, $ry_item:ty, $jiff_series:ty, $jiff_item:ty, $repr:ty) => {
         #[pymethods]
         impl $ry_series {
             #[new]
@@ -182,8 +182,8 @@ macro_rules! impl_py_series_pymethods(
                 Self::try_from((start, period))
             }
 
-            fn __repr__(&self) -> String {
-                self.to_string()
+            fn __repr__(&self) -> $repr {
+                self.to_string().into()
             }
 
             fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
@@ -251,31 +251,36 @@ impl_py_series_pymethods!(
     RyZonedDateTimeSeries,
     RyZonedDateTime,
     jiff::ZonedDateTimeSeries,
-    jiff::ZonedDateTime
+    jiff::ZonedDateTime,
+    String // not PyAsciiString ~ tz name can be non-ascii (`TimeZone.tzif`)
 );
 impl_py_series_pymethods!(
     RyTimestampSeries,
     RyTimestamp,
     jiff::TimestampSeries,
-    jiff::Timestamp
+    jiff::Timestamp,
+    ryo3_core::PyAsciiString
 );
 impl_py_series_pymethods!(
     RyTimeSeries,
     RyTime,
     jiff::civil::TimeSeries,
-    jiff::civil::Time
+    jiff::civil::Time,
+    ryo3_core::PyAsciiString
 );
 impl_py_series_pymethods!(
     RyDateTimeSeries,
     RyDateTime,
     jiff::civil::DateTimeSeries,
-    jiff::civil::DateTime
+    jiff::civil::DateTime,
+    ryo3_core::PyAsciiString
 );
 impl_py_series_pymethods!(
     RyDateSeries,
     RyDate,
     jiff::civil::DateSeries,
-    jiff::civil::Date
+    jiff::civil::Date,
+    ryo3_core::PyAsciiString
 );
 
 impl std::fmt::Display for RyZonedDateTimeSeries {
