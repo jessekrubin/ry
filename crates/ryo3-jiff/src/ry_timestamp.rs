@@ -180,8 +180,7 @@ impl RyTimestamp {
 
     fn __hash__(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
-        // use nanosecond as hash as it is lossless
-        self.0.as_nanosecond().hash(&mut hasher);
+        self.0.hash(&mut hasher);
         hasher.finish()
     }
 

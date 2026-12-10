@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::{AmbiguousOffset, Offset, TimeZone, TimeZoneDatabase};
-use jiff::{SignedDuration, ZonedDateTime};
+use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{
@@ -206,6 +206,31 @@ fn fold(zoned: &ZonedDateTime) -> bool {
         AmbiguousOffset::Fold { after, .. } => zoned.offset() == after,
         _ => false,
     }
+}
+
+/// Convert a `jiff::Timestamp` to an aware (UTC) Python `datetime.datetime`.
+///
+/// skips what [`zoned_datetime_to_pydatetime`] does for any tz (building a
+/// zoned, tz compare, fold lookup) ~ utc has no folds. Sub-microsecond
+/// precision is truncated.
+///
+/// # Errors
+///
+/// - `ValueError` if the year is outside of the range supported by
+///   `datetime.datetime` (`1..=9999`)
+pub fn timestamp_to_pydatetime(py: Python<'_>, ts: Timestamp) -> PyResult<Bound<'_, PyDateTime>> {
+    let datetime = Offset::UTC.to_datetime(ts);
+    PyDateTime::new(
+        py,
+        datetime.year().into(),
+        datetime.month().try_into()?,
+        datetime.day().try_into()?,
+        datetime.hour().try_into()?,
+        datetime.minute().try_into()?,
+        datetime.second().try_into()?,
+        (datetime.subsec_nanosecond() / 1000).try_into()?,
+        Some(&PyTzInfo::utc(py)?.to_owned()),
+    )
 }
 
 /// Convert a `jiff::ZonedDateTime` to an aware Python `datetime.datetime`.

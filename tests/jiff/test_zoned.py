@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as pydt
+import struct
 import typing as t
 
 import pytest
@@ -336,3 +337,28 @@ class TestZonedDateTimeProperties:
 
     def test_subsec_nanosecond(self) -> None:
         assert self.zdt.subsec_nanosecond == 0
+
+
+def test_zoned_repr_round_trip() -> None:
+    zdt = ry.date(2020, 8, 26).at(6, 27, 0, 5).in_tz("America/New_York")
+    assert eval(repr(zdt), {"ZonedDateTime": ry.ZonedDateTime}) == zdt
+
+
+def test_zoned_non_ascii_tz_name_str_repr() -> None:
+    # good old struct pack... it has beena while since I have used you...
+    tzif = (
+        b"TZif"
+        + b"\x00" * 16
+        + struct.pack(">6l", 0, 0, 0, 0, 1, 4)
+        + struct.pack(">lBB", 0, 0, 0)
+        + b"UTC\x00"
+    )
+    tz = ry.TimeZone.tzif("Europe/Zürich", tzif)
+    zdt = ry.Timestamp.parse("2024-03-10T12:00:00Z").to_zoned_datetime(tz)
+    assert str(zdt) == "2024-03-10T12:00:00+00:00[Europe/Zürich]"
+    assert zdt.to_string() == str(zdt)
+    assert "Europe/Zürich" in repr(zdt)
+    assert (
+        repr(ry.ZonedDateTimeDifference(zdt))
+        == 'ZonedDateTimeDifference(ZonedDateTime(year=2024, month=3, day=10, hour=12, minute=0, second=0, nanosecond=0, tz="Europe/Zürich"), smallest="nanosecond", largest=None, mode="trunc", increment=1)'
+    )

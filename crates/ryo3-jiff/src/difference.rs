@@ -1035,8 +1035,8 @@ impl RyZonedDateTimeDifference {
         PyTuple::new(py, vec![args, kwargs.into_bound_py_any(py)?])
     }
 
-    fn __repr__(&self) -> PyAsciiString {
-        format!("{self}").into()
+    fn __repr__(&self) -> String {
+        self.to_string()
     }
 
     #[getter]

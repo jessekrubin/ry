@@ -12,6 +12,8 @@
 - `ryo3-jiff`
   - update to `v1.1.1`
   - make `now()` functions faster for tz lookup
+  - **CHANGED:** unit and round-mode strings are parsed lowercase only;
+    round-mode strings allow `-` or `_` (`"half-even"`/`"half_even"`)
 
 ---
 

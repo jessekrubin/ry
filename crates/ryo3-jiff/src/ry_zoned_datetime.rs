@@ -9,7 +9,7 @@ use jiff::{
     Timestamp, ZonedDateTime, ZonedDateTimeArithmetic, ZonedDateTimeDifference, ZonedDateTimeRound,
 };
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyTuple};
+use pyo3::types::{PyDict, PyString, PyTuple};
 use pyo3::{BoundObject, IntoPyObjectExt};
 use ryo3_core::{
     PyAsciiString, PyNotImplementedOr, PyOperandArg, map_py_overflow_err, map_py_value_err,
@@ -43,12 +43,6 @@ use crate::util::SpanKwargs;
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
 pub struct RyZonedDateTime(pub(crate) ZonedDateTime);
 
-impl RyZonedDateTime {
-    fn checked_sub<T: Into<ZonedDateTimeArithmetic>>(&self, other: T) -> Result<Self, jiff::Error> {
-        self.0.checked_sub(other).map(Self)
-    }
-}
-
 const SYSTEM_TZ_TTL_SECS: i64 = 1;
 
 thread_local! {
@@ -57,6 +51,10 @@ thread_local! {
 }
 
 impl RyZonedDateTime {
+    fn checked_sub<T: Into<ZonedDateTimeArithmetic>>(&self, other: T) -> Result<Self, jiff::Error> {
+        self.0.checked_sub(other).map(Self)
+    }
+
     /// `ZonedDateTime::now()` w/ a per-thread system tz cache
     ///
     /// jiff's `TimeZone::system()` uses a `RwLock` + a 2nd clock read for its
@@ -75,9 +73,7 @@ impl RyZonedDateTime {
         });
         Self(ZonedDateTime::new(ts, tz))
     }
-}
 
-impl RyZonedDateTime {
     fn try_add(&self, other: Spanish<'_, '_>) -> PyResult<Self> {
         self.0
             .checked_add(other)
@@ -247,26 +243,27 @@ impl RyZonedDateTime {
     }
 
     #[pyo3(name = "to_string")]
-    fn py_to_string(&self) -> PyAsciiString {
-        self.__str__()
+    fn py_to_string<'py>(&self, py: Python<'py>) -> Bound<'py, PyAny> {
+        self.__str__(py)
     }
 
-    fn __str__(&self) -> PyAsciiString {
-        self.0.to_string().into()
+    fn __str__<'py>(&self, py: Python<'py>) -> Bound<'py, PyAny> {
+        let s = self.0.to_string();
+        if self.0.time_zone().iana_name().is_none_or(str::is_ascii) {
+            let Ok(pystr) = PyAsciiString::from(s).into_pyobject(py);
+            pystr.into_any()
+        } else {
+            PyString::new(py, &s).into_any()
+        }
     }
 
-    fn __repr__(&self) -> PyAsciiString {
-        format!("{self}").into()
+    fn __repr__(&self) -> String {
+        self.to_string()
     }
 
     fn __hash__(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
         self.0.hash(&mut hasher);
-        self.0
-            .time_zone()
-            .to_offset_info(self.0.timestamp())
-            .hash(&mut hasher);
-        self.0.time_zone().iana_name().hash(&mut hasher);
         hasher.finish()
     }
 
