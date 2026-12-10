@@ -1,77 +1,53 @@
-from __future__ import annotations
-
-import pickle
-import typing as t
-
 import pytest
 
 import ry
 
-_PARAMS_LIST: list[tuple[str, int | str | float]] = [
-    ("zoom_level", "0"),
-    ("tile_column", 0),
-    ("tile_row", "0"),
-]
 
-_ARAMS_ARR = [
-    None,
-    _PARAMS_LIST,
-    [("zoom_level", "0"), ("tile_column", "0"), ("tile_row", "0")],
-    {"zoom_level": "0", "tile_column": "0", "tile_row": "0"},
-    {"zoom_level": 0, "tile_column": 0, "tile_row": 0},
-    ["0", "0", "0"],
-]
+def test_sqlparams_typing() -> None:
+    """test o the types
 
+    mypy didn't like mixed literals with the old stub.
+    """
+    sql = "SELECT * FROM t WHERE a = ? AND b = ?"
+    named_sql = "SELECT * FROM t WHERE a = :a AND b = :b"
 
-@pytest.mark.parametrize("params", _ARAMS_ARR)
-def test_sqlparams(params: t.Any) -> None:
-    sqlfmt_params_obj = ry.sqlfmt_params(
-        params,
-    )
+    # mixed literals
+    assert ry.sqlfmt(sql, [1, "x"])
+    assert ry.sqlfmt(named_sql, {"a": 1, "b": "x"})
+    assert ry.sqlfmt(named_sql, [("a", 1), ("b", "x")])
 
-    # test the repr
-    repr_str = "ry." + repr(sqlfmt_params_obj)
-    # exec
-    round_tripped = eval(repr_str)
-    assert sqlfmt_params_obj == round_tripped
-    assert not sqlfmt_params_obj != sqlfmt_params_obj
-    assert hash(sqlfmt_params_obj) == hash(round_tripped)
-    if params is not None:
-        assert len(sqlfmt_params_obj) == 3
-        assert len(sqlfmt_params_obj) == 3
-    else:
-        assert len(sqlfmt_params_obj) == 0
-        assert len(sqlfmt_params_obj) == 0
+    # vars w/ narrow types
+    ints: list[int] = [1, 2]
+    named_ints: dict[str, int] = {"a": 1, "b": 2}
+    inferred = {"a": 1, "b": 2}  # mypy infers dict[str, int]
+    assert ry.sqlfmt(sql, ints)
+    assert ry.sqlfmt(named_sql, named_ints)
+    assert ry.sqlfmt(named_sql, inferred)
+
+    # formatter
+    fmt = ry.SqlFormatter()
+    assert fmt.fmt(sql, [1, "x"])
+    assert fmt(named_sql, named_ints)
 
 
-@pytest.mark.parametrize("params", _ARAMS_ARR)
-def test_sqlparams_from_self(params: t.Any) -> None:
-    sqlfmt_params_obj_inner = ry.sqlfmt_params(
-        params,
-    )
-    sqlfmt_params_obj = ry.sqlfmt_params(
-        sqlfmt_params_obj_inner,
-    )
-
-    # test the repr
-    repr_str = "ry." + repr(sqlfmt_params_obj)
-    # exec
-    round_tripped = eval(repr_str)
-    assert sqlfmt_params_obj == round_tripped
-    assert not sqlfmt_params_obj != sqlfmt_params_obj
-    assert hash(sqlfmt_params_obj) == hash(round_tripped)
-    if params is not None:
-        assert len(sqlfmt_params_obj) == 3
-        assert len(sqlfmt_params_obj) == 3
-    else:
-        assert len(sqlfmt_params_obj) == 0
-        assert len(sqlfmt_params_obj) == 0
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, "NULL"),
+        (True, "true"),
+        (False, "false"),
+        ("x", "x"),
+        (1, "1"),
+        (2**130, str(2**130)),
+        (1.0, "1.0"),
+        (0.1, "0.1"),
+        (1e20, "1e+20"),
+    ],
+)
+def test_sqlparams_values(value: str | float | None, expected: str) -> None:
+    assert ry.sqlfmt("SELECT ?", [value], inline=True) == f"SELECT {expected}"
 
 
-@pytest.mark.parametrize("params", _ARAMS_ARR)
-def test_sqlparams_pickling(params: t.Any) -> None:
-    sqlfmt_params_obj = ry.sqlfmt_params(
-        params,
-    )
-    round_tripped = pickle.loads(pickle.dumps(sqlfmt_params_obj))
-    assert sqlfmt_params_obj == round_tripped
+def test_sqlparams_value_bad_type() -> None:
+    with pytest.raises(TypeError):
+        ry.sqlfmt("SELECT ?", [object()])  # type: ignore[list-item]  # ty:ignore[invalid-argument-type]

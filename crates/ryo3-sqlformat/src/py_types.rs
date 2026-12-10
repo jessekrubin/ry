@@ -4,8 +4,8 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 
 use pyo3::prelude::*;
 use pyo3::types::{PyInt, PyString};
-
-use crate::RySqlfmtQueryParams;
+use ryo3_core::macros::{py_type_err, py_value_err};
+use sqlformat::QueryParams;
 
 #[derive(Clone, Copy)]
 pub struct PyIndent(sqlformat::Indent);
@@ -73,22 +73,16 @@ impl<'py> FromPyObject<'_, 'py> for PyIndent {
             if i == -1 {
                 Ok(Self(sqlformat::Indent::Tabs))
             } else {
-                Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                    PY_INDENT_ERR_MSG,
-                ))
+                py_value_err!(PY_INDENT_ERR_MSG)
             }
         } else if let Ok(s) = ob.extract::<&str>() {
             match s {
                 "tabs" | "\t" => Ok(Self(sqlformat::Indent::Tabs)),
                 "spaces" => Ok(Self(sqlformat::Indent::Spaces(2))),
-                _ => Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                    PY_INDENT_ERR_MSG,
-                )),
+                _ => py_value_err!(PY_INDENT_ERR_MSG),
             }
         } else {
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                PY_INDENT_ERR_MSG,
-            ))
+            py_type_err!(PY_INDENT_ERR_MSG)
         }
     }
 }
@@ -99,19 +93,64 @@ impl From<PyIndent> for sqlformat::Indent {
     }
 }
 
-#[derive(FromPyObject)]
 pub enum PyQueryParamValue {
-    PyString(String),
-    PyInt(i64),
-    PyFloat(f64),
+    Null,         // None -> NULL
+    Bool(bool),   // -> TRUE / FALSE
+    Text(String), // everything else: str(obj)
+}
+
+impl<'py> FromPyObject<'_, 'py> for PyQueryParamValue {
+    type Error = pyo3::PyErr;
+    fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
+        use ryo3_core::PyCastOpt;
+        if ob.is_none() {
+            Ok(Self::Null)
+        } else if let Some(pb) = ob.cast_opt::<pyo3::types::PyBool>() {
+            Ok(Self::Bool(pb.extract::<bool>()?))
+        } else if let Some(ps) = ob.cast_opt::<pyo3::types::PyString>() {
+            Ok(Self::Text(ps.to_string()))
+        } else if ob.is_instance_of::<pyo3::types::PyInt>()
+            || ob.is_instance_of::<pyo3::types::PyFloat>()
+        {
+            Ok(Self::Text(ob.str()?.to_string()))
+        } else {
+            py_type_err!("Expected: str | int | float | bool | None")
+        }
+    }
+}
+
+impl From<PyQueryParamValue> for String {
+    fn from(v: PyQueryParamValue) -> Self {
+        match v {
+            PyQueryParamValue::Null => "NULL".to_string(),
+            PyQueryParamValue::Bool(b) => b.to_string(),
+            PyQueryParamValue::Text(s) => s,
+        }
+    }
 }
 
 #[derive(FromPyObject)]
 pub enum PyQueryParamsLike {
-    PyQueryParams(RySqlfmtQueryParams),
     NamedMap(HashMap<String, PyQueryParamValue>),
     NamedVec(Vec<(String, PyQueryParamValue)>),
     Indexed(Vec<PyQueryParamValue>),
+}
+
+impl From<PyQueryParamsLike> for QueryParams {
+    fn from(p: PyQueryParamsLike) -> Self {
+        match p {
+            PyQueryParamsLike::NamedMap(p) if p.is_empty() => Self::None,
+            PyQueryParamsLike::NamedVec(p) if p.is_empty() => Self::None,
+            PyQueryParamsLike::Indexed(p) if p.is_empty() => Self::None,
+            PyQueryParamsLike::NamedMap(p) => {
+                Self::Named(p.into_iter().map(|(k, v)| (k, v.into())).collect())
+            }
+            PyQueryParamsLike::NamedVec(p) => {
+                Self::Named(p.into_iter().map(|(k, v)| (k, v.into())).collect())
+            }
+            PyQueryParamsLike::Indexed(p) => Self::Indexed(p.into_iter().map(Into::into).collect()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,14 +214,12 @@ impl<'py> FromPyObject<'_, 'py> for PyDialect {
                 "generic" => Ok(Self(sqlformat::Dialect::Generic)),
                 "postgresql" => Ok(Self(sqlformat::Dialect::PostgreSql)),
                 "sqlserver" => Ok(Self(sqlformat::Dialect::SQLServer)),
-                _ => Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                    "Invalid dialect; valid options: {SQLFORMAT_DIALECT_STRINGS}"
-                ))),
+                _ => py_value_err!("Invalid dialect; valid options: {SQLFORMAT_DIALECT_STRINGS}"),
             }
         } else {
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
+            py_type_err!(
                 "Invalid type for dialect expected string (options: {SQLFORMAT_DIALECT_STRINGS})"
-            )))
+            )
         }
     }
 }

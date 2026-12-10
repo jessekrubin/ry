@@ -164,10 +164,8 @@ from ry.ryo3._size import Size as Size
 from ry.ryo3._size import SizeFormatter as SizeFormatter
 from ry.ryo3._size import fmt_size as fmt_size
 from ry.ryo3._size import parse_size as parse_size
-from ry.ryo3._sqlformat import SqlfmtQueryParams as SqlfmtQueryParams
 from ry.ryo3._sqlformat import SqlFormatter as SqlFormatter
 from ry.ryo3._sqlformat import sqlfmt as sqlfmt
-from ry.ryo3._sqlformat import sqlfmt_params as sqlfmt_params
 from ry.ryo3._std import I8_BITS as I8_BITS
 from ry.ryo3._std import I8_MAX as I8_MAX
 from ry.ryo3._std import I8_MIN as I8_MIN

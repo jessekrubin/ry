@@ -2,29 +2,15 @@
 
 import typing as t
 
-_SqlfmtParamValue: t.TypeAlias = str | int | float | bool
-_TSqlfmtParamValue_co = t.TypeVar(
-    "_TSqlfmtParamValue_co", bound=_SqlfmtParamValue, covariant=True
-)
+_SqlfmtParamValue: t.TypeAlias = str | int | float | bool | None
 _SqlfmtParamsLike: t.TypeAlias = (
-    dict[str, _TSqlfmtParamValue_co]
-    | t.Sequence[tuple[str, _TSqlfmtParamValue_co]]
-    | t.Sequence[_TSqlfmtParamValue_co]
+    t.Mapping[str, _SqlfmtParamValue]
+    | t.Sequence[tuple[str, _SqlfmtParamValue] | _SqlfmtParamValue]
 )
 
-@t.final
-class SqlfmtQueryParams:
-    def __new__(
-        cls, params: _SqlfmtParamsLike[_TSqlfmtParamValue_co] | None = None
-    ) -> t.Self: ...
-    def __len__(self) -> int: ...
-
-def sqlfmt_params(
-    params: _SqlfmtParamsLike[_TSqlfmtParamValue_co] | SqlfmtQueryParams | None = None,
-) -> SqlfmtQueryParams: ...
 def sqlfmt(
     sql: str,
-    params: _SqlfmtParamsLike[_TSqlfmtParamValue_co] | SqlfmtQueryParams | None = None,
+    params: _SqlfmtParamsLike | None = None,
     *,
     indent: int | t.Literal["tabs", "\t"] = 2,
     uppercase: bool | None = None,
@@ -70,16 +56,12 @@ class SqlFormatter:
     def fmt(
         self,
         sql: str,
-        params: _SqlfmtParamsLike[_TSqlfmtParamValue_co]
-        | SqlfmtQueryParams
-        | None = None,
+        params: _SqlfmtParamsLike | None = None,
     ) -> str: ...
     def __call__(
         self,
         sql: str,
-        params: _SqlfmtParamsLike[_TSqlfmtParamValue_co]
-        | SqlfmtQueryParams
-        | None = None,
+        params: _SqlfmtParamsLike | None = None,
     ) -> str: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...

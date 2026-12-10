@@ -59,7 +59,6 @@ _RY_TYPES: list[type] = [
     ry.SocketAddrV4,
     ry.SocketAddrV6,
     ry.SqlFormatter,
-    ry.SqlfmtQueryParams,
     ry.Time,
     ry.TimeDifference,
     ry.TimeRound,
