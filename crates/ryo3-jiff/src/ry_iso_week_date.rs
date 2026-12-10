@@ -1,6 +1,5 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use jiff::ZonedDateTime;
 use jiff::civil::ISOWeekDate;
 use pyo3::BoundObject;
 use pyo3::prelude::*;
@@ -106,13 +105,12 @@ impl RyISOWeekDate {
     /// Returns the date today as an `ISOWeekDate`
     #[staticmethod]
     fn today() -> Self {
-        let date = jiff::civil::Date::from(ZonedDateTime::now());
-        Self::from(ISOWeekDate::from(date))
+        Self::from(RyZonedDateTime::now_system().0.date())
     }
 
     #[staticmethod]
     fn now() -> Self {
-        let date = jiff::civil::Date::from(ZonedDateTime::now());
+        let date = jiff::civil::Date::from(RyZonedDateTime::now_system().0);
         Self::from(ISOWeekDate::from(date))
     }
 

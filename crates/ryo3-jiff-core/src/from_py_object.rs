@@ -197,19 +197,8 @@ impl<'py> FromPyObject<'_, 'py> for JiffUnit {
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
         // downcast to string...
         if let Ok(s) = ob.extract::<&str>() {
-            match s.to_ascii_lowercase().as_str() {
-                "year" => Ok(Self::YEAR),
-                "month" => Ok(Self::MONTH),
-                "week" => Ok(Self::WEEK),
-                "day" => Ok(Self::DAY),
-                "hour" => Ok(Self::HOUR),
-                "minute" => Ok(Self::MINUTE),
-                "second" => Ok(Self::SECOND),
-                "millisecond" => Ok(Self::MILLISECOND),
-                "microsecond" => Ok(Self::MICROSECOND),
-                "nanosecond" => Ok(Self::NANOSECOND),
-                _ => py_value_err!("Invalid unit: {s} (options: {JIFF_UNIT_STRINGS})"),
-            }
+            s.parse()
+                .or_else(|()| py_value_err!("Invalid unit: {s} (options: {JIFF_UNIT_STRINGS})"))
         } else if let Ok(i) = ob.extract::<i64>() {
             match i {
                 0 => Ok(Self::YEAR),
@@ -238,20 +227,11 @@ impl<'py> FromPyObject<'_, 'py> for JiffRoundMode {
     type Error = PyErr;
     fn extract(ob: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
         if let Ok(str_mode) = ob.extract::<&str>() {
-            match str_mode.to_ascii_lowercase().as_str() {
-                "ceil" => Ok(Self::CEIL),
-                "floor" => Ok(Self::FLOOR),
-                "expand" => Ok(Self::EXPAND),
-                "trunc" => Ok(Self::TRUNC),
-                "half-ceil" | "half_ceil" => Ok(Self::HALF_CEIL),
-                "half-floor" | "half_floor" => Ok(Self::HALF_FLOOR),
-                "half-expand" | "half_expand" => Ok(Self::HALF_EXPAND),
-                "half-trunc" | "half_trunc" => Ok(Self::HALF_TRUNC),
-                "half-even" | "half_even" => Ok(Self::HALF_EVEN),
-                _ => py_value_err!(
-                    "Invalid type for round mode, expected a string (options: {JIFF_ROUND_MODE_ACCEPTED})"
-                ),
-            }
+            str_mode.parse().or_else(|()| {
+                py_value_err!(
+                    "Invalid round mode: {str_mode} (options: {JIFF_ROUND_MODE_ACCEPTED})"
+                )
+            })
         } else {
             py_type_err!(
                 "Invalid type for round mode, expected a string (options: {JIFF_ROUND_MODE_ACCEPTED})"

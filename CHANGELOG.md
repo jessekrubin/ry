@@ -6,8 +6,14 @@
 > ya; hit me up if you find a bug/breaking-change
 
 ---
+
 ## v0.0.115 [unreleased]
 
+- `ryo3-jiff`
+  - update to `v1.1.1`
+  - make `now()` functions faster for tz lookup
+  - **CHANGED:** unit and round-mode strings are parsed lowercase only;
+    round-mode strings allow `-` or `_` (`"half-even"`/`"half_even"`)
 
 ---
 

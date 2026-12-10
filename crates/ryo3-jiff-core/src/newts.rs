@@ -235,6 +235,26 @@ impl JiffUnit {
     }
 }
 
+impl std::str::FromStr for JiffUnit {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "year" => Ok(Self::YEAR),
+            "month" => Ok(Self::MONTH),
+            "week" => Ok(Self::WEEK),
+            "day" => Ok(Self::DAY),
+            "hour" => Ok(Self::HOUR),
+            "minute" => Ok(Self::MINUTE),
+            "second" => Ok(Self::SECOND),
+            "millisecond" => Ok(Self::MILLISECOND),
+            "microsecond" => Ok(Self::MICROSECOND),
+            "nanosecond" => Ok(Self::NANOSECOND),
+            _ => Err(()),
+        }
+    }
+}
+
 impl std::fmt::Display for JiffUnit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.as_str())
@@ -267,6 +287,26 @@ impl JiffRoundMode {
             jiff::RoundMode::HalfTrunc => "half-trunc",
             jiff::RoundMode::HalfEven => "half-even",
             _ => "round-unknown",
+        }
+    }
+}
+
+// lowercase `-` | `_` are interchangeable
+impl std::str::FromStr for JiffRoundMode {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "ceil" => Ok(Self::CEIL),
+            "floor" => Ok(Self::FLOOR),
+            "expand" => Ok(Self::EXPAND),
+            "trunc" => Ok(Self::TRUNC),
+            "half-ceil" | "half_ceil" => Ok(Self::HALF_CEIL),
+            "half-floor" | "half_floor" => Ok(Self::HALF_FLOOR),
+            "half-expand" | "half_expand" => Ok(Self::HALF_EXPAND),
+            "half-trunc" | "half_trunc" => Ok(Self::HALF_TRUNC),
+            "half-even" | "half_even" => Ok(Self::HALF_EVEN),
+            _ => Err(()),
         }
     }
 }

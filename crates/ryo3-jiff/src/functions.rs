@@ -1,5 +1,4 @@
-use jiff::tz::TimeZone;
-use jiff::{Span, ZonedDateTime};
+use jiff::Span;
 use pyo3::prelude::*;
 use ryo3_core::map_py_value_err;
 use ryo3_macro_rules::py_overflow_error;
@@ -58,14 +57,14 @@ pub fn zoned(
 #[pyfunction]
 #[must_use]
 pub fn now() -> RyZonedDateTime {
-    RyZonedDateTime(ZonedDateTime::now())
+    RyZonedDateTime::now_system()
 }
 
 /// Return `ZonedDateTime` for the current time in UTC.
 #[pyfunction]
 #[must_use]
 pub fn utcnow() -> RyZonedDateTime {
-    RyZonedDateTime::from(ZonedDateTime::now().with_time_zone(TimeZone::UTC))
+    RyZonedDateTime::utcnow()
 }
 
 #[expect(clippy::too_many_arguments)]

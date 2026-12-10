@@ -4,7 +4,6 @@
 //! them via `into_pyobject_via_ref!`
 use jiff::SpanRelativeTo;
 use jiff::civil::{Era, Weekday};
-use jiff::tz::TimeZone;
 use pyo3::IntoPyObjectExt;
 use pyo3::prelude::*;
 use pyo3::types::{PyDate, PyDateTime, PyDelta, PyInt, PyString, PyTime, PyTuple, PyTzInfo};
@@ -14,8 +13,8 @@ use crate::{
     JiffDate, JiffDateTime, JiffEra, JiffEraYear, JiffOffset, JiffRoundMode, JiffSignedDuration,
     JiffSignedDurationRef, JiffSpan, JiffTime, JiffTimeZone, JiffTimeZoneRef, JiffTimestamp,
     JiffUnit, JiffWeekday, JiffZonedDateTime, JiffZonedDateTimeRef, date_to_pydate,
-    datetime_to_pydatetime, signed_duration_to_pydelta, time_to_pytime, timezone_to_pytzinfo,
-    zoned_datetime_to_pydatetime,
+    datetime_to_pydatetime, signed_duration_to_pydelta, time_to_pytime, timestamp_to_pydatetime,
+    timezone_to_pytzinfo, zoned_datetime_to_pydatetime,
 };
 
 /// impl `IntoPyObject` for an owned new-type by forwarding to its `&T` impl
@@ -109,7 +108,7 @@ impl<'py> IntoPyObject<'py> for &JiffTimestamp {
     type Error = PyErr;
 
     fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
-        JiffZonedDateTime::new(self.inner().to_zoned_datetime(TimeZone::UTC)).into_pyobject(py)
+        timestamp_to_pydatetime(py, *self.inner())
     }
 }
 

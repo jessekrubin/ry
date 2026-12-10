@@ -2,7 +2,6 @@ use std::fmt::Display;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Sub;
 
-use jiff::ZonedDateTime;
 use jiff::civil::{Date, DateArithmetic, Weekday};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
@@ -99,7 +98,7 @@ impl RyDate {
 
     #[staticmethod]
     fn now() -> Self {
-        Self::from(ZonedDateTime::now().date())
+        Self::from(RyZonedDateTime::now_system().0.date())
     }
 
     #[pyo3(signature = (hour, minute, second, nanosecond = 0))]
