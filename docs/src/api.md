@@ -218,10 +218,8 @@ from ry.ryo3._size import Size as Size
 from ry.ryo3._size import SizeFormatter as SizeFormatter
 from ry.ryo3._size import fmt_size as fmt_size
 from ry.ryo3._size import parse_size as parse_size
-from ry.ryo3._sqlformat import SqlfmtQueryParams as SqlfmtQueryParams
 from ry.ryo3._sqlformat import SqlFormatter as SqlFormatter
 from ry.ryo3._sqlformat import sqlfmt as sqlfmt
-from ry.ryo3._sqlformat import sqlfmt_params as sqlfmt_params
 from ry.ryo3._std import I8_BITS as I8_BITS
 from ry.ryo3._std import I8_MAX as I8_MAX
 from ry.ryo3._std import I8_MIN as I8_MIN
@@ -4108,7 +4106,7 @@ class ZonedDateTime(
     # CLASS METHODS
     # =========================================================================
     @classmethod
-    def now(cls, tz: _TzName | None = None) -> t.Self: ...
+    def now(cls, tz: TimeZone | _TzName | None = None) -> t.Self: ...
     @classmethod
     def utcnow(cls) -> t.Self: ...
     @classmethod
@@ -7544,31 +7542,16 @@ class Size(FromStr, _Parse):
 
 import typing as t
 
-_SqlfmtParamValue: t.TypeAlias = str | int | float | bool
-_TSqlfmtParamValue_co = t.TypeVar(
-    "_TSqlfmtParamValue_co", bound=_SqlfmtParamValue, covariant=True
-)
+_SqlfmtParamValue: t.TypeAlias = str | int | float | bool | None
 _SqlfmtParamsLike: t.TypeAlias = (
-    dict[str, _TSqlfmtParamValue_co]
-    | t.Sequence[tuple[str, _TSqlfmtParamValue_co]]
-    | t.Sequence[_TSqlfmtParamValue_co]
+    t.Mapping[str, _SqlfmtParamValue]
+    | t.Sequence[tuple[str, _SqlfmtParamValue] | _SqlfmtParamValue]
 )
 
 
-@t.final
-class SqlfmtQueryParams:
-    def __new__(
-        cls, params: _SqlfmtParamsLike[_TSqlfmtParamValue_co] | None = None
-    ) -> t.Self: ...
-    def __len__(self) -> int: ...
-
-
-def sqlfmt_params(
-    params: _SqlfmtParamsLike[_TSqlfmtParamValue_co] | SqlfmtQueryParams | None = None,
-) -> SqlfmtQueryParams: ...
 def sqlfmt(
     sql: str,
-    params: _SqlfmtParamsLike[_TSqlfmtParamValue_co] | SqlfmtQueryParams | None = None,
+    params: _SqlfmtParamsLike | None = None,
     *,
     indent: int | t.Literal["tabs", "\t"] = 2,
     uppercase: bool | None = None,
@@ -7616,16 +7599,12 @@ class SqlFormatter:
     def fmt(
         self,
         sql: str,
-        params: _SqlfmtParamsLike[_TSqlfmtParamValue_co]
-        | SqlfmtQueryParams
-        | None = None,
+        params: _SqlfmtParamsLike | None = None,
     ) -> str: ...
     def __call__(
         self,
         sql: str,
-        params: _SqlfmtParamsLike[_TSqlfmtParamValue_co]
-        | SqlfmtQueryParams
-        | None = None,
+        params: _SqlfmtParamsLike | None = None,
     ) -> str: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
