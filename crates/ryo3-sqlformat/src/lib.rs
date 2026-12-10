@@ -1,69 +1,12 @@
 #![doc = include_str!("../README.md")]
 mod py_types;
 mod ry_sql_formatter;
-mod ry_sqlfmt_query_params;
 
 use pyo3::prelude::*;
 use sqlformat::QueryParams;
 
 pub use crate::py_types::{PyDialect, PyIndent, PyQueryParamValue, PyQueryParamsLike};
 pub use crate::ry_sql_formatter::RySqlFormatter;
-pub use crate::ry_sqlfmt_query_params::RySqlfmtQueryParams;
-
-#[pyfunction]
-#[pyo3(signature = (params = None))]
-pub fn sqlfmt_params(params: Option<PyQueryParamsLike>) -> PyResult<RySqlfmtQueryParams> {
-    match params {
-        Some(params) => match params {
-            PyQueryParamsLike::NamedMap(p) => {
-                if p.is_empty() {
-                    return Ok(RySqlfmtQueryParams(QueryParams::None));
-                }
-                let named_params = p
-                    .into_iter()
-                    .map(|(k, v)| match v {
-                        PyQueryParamValue::PyString(s) => (k, s),
-                        PyQueryParamValue::PyInt(i) => (k, i.to_string()),
-                        PyQueryParamValue::PyFloat(f) => (k, f.to_string()),
-                    })
-                    .collect();
-                Ok(QueryParams::Named(named_params).into())
-            }
-            PyQueryParamsLike::NamedVec(p) => {
-                if p.is_empty() {
-                    return Ok(RySqlfmtQueryParams(QueryParams::None));
-                }
-                let named_params = p
-                    .into_iter()
-                    .map(|(k, v)| match v {
-                        PyQueryParamValue::PyString(s) => (k, s),
-                        PyQueryParamValue::PyInt(i) => (k, i.to_string()),
-                        PyQueryParamValue::PyFloat(f) => (k, f.to_string()),
-                    })
-                    .collect();
-                let p = QueryParams::Named(named_params);
-                Ok(p.into())
-            }
-            PyQueryParamsLike::Indexed(p) => {
-                if p.is_empty() {
-                    return Ok(RySqlfmtQueryParams(QueryParams::None));
-                }
-                let strings: Vec<String> = p
-                    .into_iter()
-                    .map(|v| match v {
-                        PyQueryParamValue::PyString(s) => s,
-                        PyQueryParamValue::PyInt(i) => i.to_string(),
-                        PyQueryParamValue::PyFloat(f) => f.to_string(),
-                    })
-                    .collect();
-                let p = QueryParams::Indexed(strings);
-                Ok(p.into())
-            }
-            PyQueryParamsLike::PyQueryParams(p) => Ok(p),
-        },
-        None => Ok(RySqlfmtQueryParams(QueryParams::None)),
-    }
-}
 
 /// Format SQL queries
 ///
@@ -118,26 +61,15 @@ pub fn sqlfmt(
         joins_as_top_level,
         dialect: dialect.into(),
     };
-    if let Some(p) = params {
-        if let PyQueryParamsLike::PyQueryParams(p) = p {
-            Ok(sqlformat::format(sql, &p.0, &options))
-        } else {
-            let py_params = RySqlfmtQueryParams::py_new(Some(p))?;
-            Ok(sqlformat::format(sql, &py_params.0, &options))
-        }
-    } else {
-        let nada = QueryParams::None;
-        Ok(sqlformat::format(sql, &nada, &options))
-    }
+    let params = params.map_or(QueryParams::None, QueryParams::from);
+    Ok(sqlformat::format(sql, &params, &options))
 }
 
 // ----------------------------------------------------------------------------
 
 pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<RySqlfmtQueryParams>()?;
     m.add_class::<RySqlFormatter>()?;
     m.add_function(wrap_pyfunction!(sqlfmt, m)?)?;
-    m.add_function(wrap_pyfunction!(sqlfmt_params, m)?)?;
     Ok(())
 }
 
@@ -155,7 +87,7 @@ mod tests {
             sql,
             Some(PyQueryParamsLike::NamedVec(vec![(
                 "value".to_string(),
-                PyQueryParamValue::PyString("1".to_string()),
+                PyQueryParamValue::Text("1".to_string()),
             )])),
             PyIndent::default(),
             Some(true),

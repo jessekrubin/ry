@@ -3,7 +3,6 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 use sqlformat::QueryParams;
 
-use crate::RySqlfmtQueryParams;
 use crate::py_types::{PyDialect, PyIndent, PyQueryParamsLike};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,7 +80,7 @@ impl RySqlFormatter {
     }
 
     fn __repr__(&self) -> String {
-        format!("{self:?}")
+        format!("{self}")
     }
 
     fn __getnewargs_ex__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
@@ -127,7 +126,7 @@ impl RySqlFormatter {
     }
 
     #[pyo3(signature = (sql, params = None))]
-    fn fmt(&self, sql: &str, params: Option<PyQueryParamsLike>) -> PyResult<String> {
+    fn fmt(&self, sql: &str, params: Option<PyQueryParamsLike>) -> String {
         let opts = sqlformat::FormatOptions {
             indent: self.0.indent.into(),
             uppercase: self.0.uppercase,
@@ -140,26 +139,17 @@ impl RySqlFormatter {
             joins_as_top_level: self.0.joins_as_top_level,
             dialect: self.0.dialect.into(),
         };
-        if let Some(p) = params {
-            if let PyQueryParamsLike::PyQueryParams(p) = p {
-                Ok(sqlformat::format(sql, &p.0, &opts))
-            } else {
-                let py_params = RySqlfmtQueryParams::py_new(Some(p))?;
-                Ok(sqlformat::format(sql, &py_params.0, &opts))
-            }
-        } else {
-            let nada = QueryParams::None;
-            Ok(sqlformat::format(sql, &nada, &opts))
-        }
+        let params = params.map_or(QueryParams::None, QueryParams::from);
+        sqlformat::format(sql, &params, &opts)
     }
 
     #[pyo3(signature = (sql, params = None))]
-    fn __call__(&self, sql: &str, params: Option<PyQueryParamsLike>) -> PyResult<String> {
+    fn __call__(&self, sql: &str, params: Option<PyQueryParamsLike>) -> String {
         self.fmt(sql, params)
     }
 }
 
-impl std::fmt::Debug for RySqlFormatter {
+impl std::fmt::Display for RySqlFormatter {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // TODO: exclude defaults from output
 

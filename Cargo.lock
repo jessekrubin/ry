@@ -2422,6 +2422,7 @@ name = "ryo3-sqlformat"
 version = "0.0.115"
 dependencies = [
  "pyo3",
+ "ryo3-core",
  "sqlformat",
 ]
 

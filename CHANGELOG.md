@@ -14,6 +14,12 @@
   - make `now()` functions faster for tz lookup
   - **CHANGED:** unit and round-mode strings are parsed lowercase only;
     round-mode strings allow `-` or `_` (`"half-even"`/`"half_even"`)
+- `ryo3-sqlformat`
+  - **REMOVED:** `SqlfmtQueryParams` and `sqlfmt_params` (this is breaking but I
+    really have no idea why/how anyone would have used this totally useless
+    api... I also do not know why I added it).
+  - FIX: params type hints fix (still only accepts dict but uses
+    `typing.mapping` for hint)
 
 ---
 
