@@ -2,7 +2,6 @@ use std::fmt::Display;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Sub;
 
-use jiff::ZonedDateTime;
 use jiff::civil::{Time, TimeArithmetic, TimeRound};
 use pyo3::BoundObject;
 use pyo3::prelude::*;
@@ -98,12 +97,12 @@ impl RyTime {
     // ========================================================================
     #[staticmethod]
     fn now() -> Self {
-        jiff::civil::Time::from(ZonedDateTime::now()).into()
+        jiff::civil::Time::from(RyZonedDateTime::now_system().0).into()
     }
 
     #[staticmethod]
     fn utcnow() -> Self {
-        jiff::civil::Time::from(ZonedDateTime::now().with_time_zone(jiff::tz::TimeZone::UTC)).into()
+        jiff::civil::Time::from(RyZonedDateTime::utcnow().0).into()
     }
 
     #[staticmethod]

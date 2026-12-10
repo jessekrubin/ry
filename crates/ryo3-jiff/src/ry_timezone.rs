@@ -422,3 +422,34 @@ impl PartialEq for RyTimeZone {
         self.0.eq(&other.0)
     }
 }
+
+/// time zone arg: a `TimeZone` or a tz name (str)
+///
+/// TODO: maybe accept zoneinfo/tzinfo too?
+pub(crate) struct PyTimeZoneLike(TimeZone);
+
+impl From<PyTimeZoneLike> for TimeZone {
+    fn from(value: PyTimeZoneLike) -> Self {
+        value.0
+    }
+}
+
+impl<'py> FromPyObject<'_, 'py> for PyTimeZoneLike {
+    type Error = PyErr;
+
+    // manual extract, not derive ~ derive builds a PyErr for every variant
+    // that misses (made `now("America/New_York")` ~2.5x slower)
+    fn extract(obj: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
+        use ryo3_core::{PyCastExactOpt, map_py_value_err, pystr_read_fast};
+        // exact str first (most likely)
+        if let Some(name) = obj.cast_exact_opt::<PyString>() {
+            ryo3_jiff_core::get_time_zone(pystr_read_fast(name)?)
+                .map(Self)
+                .map_err(map_py_value_err)
+        } else if let Some(tz) = obj.cast_exact_opt::<RyTimeZone>() {
+            Ok(Self(tz.get().to_inner()))
+        } else {
+            py_type_err!("tz must be a TimeZone or a time zone name (str)")
+        }
+    }
+}

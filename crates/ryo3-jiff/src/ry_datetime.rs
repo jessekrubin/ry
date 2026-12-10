@@ -2,7 +2,6 @@ use std::fmt::Display;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Sub;
 
-use jiff::ZonedDateTime;
 use jiff::civil::{DateTime, DateTimeArithmetic, DateTimeRound, Weekday};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
@@ -132,12 +131,12 @@ impl RyDateTime {
 
     #[staticmethod]
     fn now() -> Self {
-        Self::from(DateTime::from(ZonedDateTime::now()))
+        Self::from(DateTime::from(RyZonedDateTime::now_system().0))
     }
 
     #[staticmethod]
     fn today() -> Self {
-        Self::from(DateTime::from(ZonedDateTime::now()))
+        Self::from(DateTime::from(RyZonedDateTime::now_system().0))
     }
 
     #[getter]

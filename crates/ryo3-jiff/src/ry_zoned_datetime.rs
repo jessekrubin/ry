@@ -1,10 +1,13 @@
+use std::cell::RefCell;
 use std::fmt::Display;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Sub;
 
 use jiff::civil::{DateTime, Weekday};
 use jiff::tz::TimeZone;
-use jiff::{ZonedDateTime, ZonedDateTimeArithmetic, ZonedDateTimeDifference, ZonedDateTimeRound};
+use jiff::{
+    Timestamp, ZonedDateTime, ZonedDateTimeArithmetic, ZonedDateTimeDifference, ZonedDateTimeRound,
+};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 use pyo3::{BoundObject, IntoPyObjectExt};
@@ -29,7 +32,7 @@ use crate::ry_signed_duration::RySignedDuration;
 use crate::ry_span::RySpan;
 use crate::ry_time::RyTime;
 use crate::ry_timestamp::RyTimestamp;
-use crate::ry_timezone::RyTimeZone;
+use crate::ry_timezone::{PyTimeZoneLike, RyTimeZone};
 use crate::series::RyZonedDateTimeSeries;
 use crate::spanish::{DurationLike, Spanish};
 use crate::util::SpanKwargs;
@@ -43,6 +46,34 @@ pub struct RyZonedDateTime(pub(crate) ZonedDateTime);
 impl RyZonedDateTime {
     fn checked_sub<T: Into<ZonedDateTimeArithmetic>>(&self, other: T) -> Result<Self, jiff::Error> {
         self.0.checked_sub(other).map(Self)
+    }
+}
+
+const SYSTEM_TZ_TTL_SECS: i64 = 1;
+
+thread_local! {
+    // (second the tz was fetched at, tz)
+    static SYSTEM_TZ: RefCell<(i64, TimeZone)> = const { RefCell::new((i64::MIN, TimeZone::UTC)) };
+}
+
+impl RyZonedDateTime {
+    /// `ZonedDateTime::now()` w/ a per-thread system tz cache
+    ///
+    /// jiff's `TimeZone::system()` uses a `RwLock` + a 2nd clock read for its
+    /// cache expiry; this skips that lock/clock under TTL. AFAICT jiff has a
+    /// 5 min TTL internally which aint skipped here.
+    pub(crate) fn now_system() -> Self {
+        let ts = Timestamp::now();
+        let secs = ts.as_second();
+        let tz = SYSTEM_TZ.with_borrow_mut(|(fetched_at, tz)| {
+            // `secs < fetched_at` -> clock went backwards, refetch
+            if secs < *fetched_at || secs >= fetched_at.saturating_add(SYSTEM_TZ_TTL_SECS) {
+                *tz = TimeZone::system();
+                *fetched_at = secs;
+            }
+            tz.clone()
+        });
+        Self(ZonedDateTime::new(ts, tz))
     }
 }
 
@@ -130,7 +161,7 @@ impl RyZonedDateTime {
     fn __getnewargs__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         PyTuple::new(
             py,
-            vec![
+            [
                 self.year().into_bound_py_any(py)?,
                 self.month().into_bound_py_any(py)?,
                 self.day().into_bound_py_any(py)?,
@@ -145,18 +176,16 @@ impl RyZonedDateTime {
 
     #[staticmethod]
     #[pyo3(signature = (tz = None))]
-    fn now(tz: Option<&str>) -> PyResult<Self> {
-        if let Some(tz) = tz {
-            let tz = ryo3_jiff_core::get_time_zone(tz).map_err(map_py_value_err)?;
-            Ok(Self::from(ZonedDateTime::now().with_time_zone(tz)))
-        } else {
-            Ok(Self::from(ZonedDateTime::now()))
-        }
+    fn now(tz: Option<PyTimeZoneLike>) -> Self {
+        tz.map_or_else(Self::now_system, |tz| {
+            Self::from(ZonedDateTime::new(Timestamp::now(), tz.into()))
+        })
     }
 
     #[staticmethod]
     pub(crate) fn utcnow() -> Self {
-        Self::from(ZonedDateTime::now().with_time_zone(TimeZone::UTC))
+        // not `now().with_time_zone(UTC)` ~ that looks up the system tz for nothing
+        Self::from(ZonedDateTime::new(Timestamp::now(), TimeZone::UTC))
     }
 
     #[staticmethod]

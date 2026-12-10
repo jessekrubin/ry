@@ -512,7 +512,7 @@ impl RySpan {
                 .map(RySignedDuration)
                 .map_err(map_py_value_err)
         } else {
-            let now = jiff::ZonedDateTime::now();
+            let now = RyZonedDateTime::now_system().0;
             self.0
                 .to_duration(&now)
                 .map(RySignedDuration)

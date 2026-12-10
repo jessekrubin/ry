@@ -2,6 +2,7 @@
 //!
 //! these hold the actual conversion logic; the `IntoPyObject`/`FromPyObject`
 //! impls in `to_py.rs`/`from_py.rs` are thin wrappers around them
+use std::cell::RefCell;
 use std::sync::LazyLock;
 
 use jiff::civil::{Date, DateTime, Time};
@@ -29,6 +30,16 @@ pub fn bundled_tzdb() -> &'static TimeZoneDatabase {
     &BUNDLED_TZDB
 }
 
+// per-thread tz-name -> tz cache (same idea as zoneinfo/whenever)
+//
+// NOTE: Entries stick around until pushed out, which means a tzdata update on
+// disk mid-process won't show up for cached names (same as cpython's zoneinfo)
+const TZ_NAME_CACHE_SIZE: usize = 8;
+
+thread_local! {
+    static TZ_NAME_CACHE: RefCell<Vec<(Box<str>, TimeZone)>> = const { RefCell::new(Vec::new()) };
+}
+
 /// get a time zone from the system tz database, falling back to the bundled
 /// database (for systems without one, ie windows)
 ///
@@ -36,7 +47,25 @@ pub fn bundled_tzdb() -> &'static TimeZoneDatabase {
 ///
 /// Returns an error if `time_zone_name` is not found.
 pub fn get_time_zone(time_zone_name: &str) -> Result<TimeZone, jiff::Error> {
-    TimeZone::get(time_zone_name).or_else(|_| bundled_tzdb().get(time_zone_name))
+    // cached?
+    let cached = TZ_NAME_CACHE.with_borrow(|cache| {
+        cache
+            .iter()
+            .find(|(name, _)| &**name == time_zone_name)
+            .map(|(_, tz)| tz.clone())
+    });
+    if let Some(tz) = cached {
+        return Ok(tz);
+    }
+    // oof no cache
+    let tz = TimeZone::get(time_zone_name).or_else(|_| bundled_tzdb().get(time_zone_name))?;
+    TZ_NAME_CACHE.with_borrow_mut(|cache| {
+        if cache.len() == TZ_NAME_CACHE_SIZE {
+            cache.remove(0);
+        }
+        cache.push((time_zone_name.into(), tz.clone()));
+    });
+    Ok(tz)
 }
 
 // ============================================================================
