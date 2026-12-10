@@ -257,8 +257,14 @@ impl RyZonedDateTime {
         }
     }
 
-    fn __repr__(&self) -> String {
-        self.to_string()
+    fn __repr__<'py>(&self, py: Python<'py>) -> Bound<'py, PyAny> {
+        let s = self.to_string();
+        if s.is_ascii() {
+            let Ok(pystr) = PyAsciiString::from(s).into_pyobject(py);
+            pystr.into_any()
+        } else {
+            PyString::new(py, &s).into_any()
+        }
     }
 
     fn __hash__(&self) -> u64 {

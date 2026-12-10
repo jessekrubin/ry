@@ -362,3 +362,7 @@ def test_zoned_non_ascii_tz_name_str_repr() -> None:
         repr(ry.ZonedDateTimeDifference(zdt))
         == 'ZonedDateTimeDifference(ZonedDateTime(year=2024, month=3, day=10, hour=12, minute=0, second=0, nanosecond=0, tz="Europe/Zürich"), smallest="nanosecond", largest=None, mode="trunc", increment=1)'
     )
+    assert (
+        repr(zdt.series(ry.timespan(hours=1)))
+        == 'ZonedDateTimeSeries(start=ZonedDateTime(year=2024, month=3, day=10, hour=12, minute=0, second=0, nanosecond=0, tz="Europe/Zürich"), period=TimeSpan(hours=1))'
+    )

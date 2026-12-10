@@ -182,8 +182,8 @@ macro_rules! impl_py_series_pymethods(
                 Self::try_from((start, period))
             }
 
-            fn __repr__(&self) -> ryo3_core::PyAsciiString {
-                format!("{self}").into()
+            fn __repr__(&self) -> String {
+                self.to_string()
             }
 
             fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
