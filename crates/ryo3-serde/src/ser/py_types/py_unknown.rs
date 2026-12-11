@@ -44,17 +44,18 @@ where
     where
         S: Serializer,
     {
-        if let Ok(pystr_subclass) = self.obj.cast::<PyString>() {
+        use ryo3_core::PyCastOpt;
+        if let Some(pystr_subclass) = self.obj.cast_opt::<PyString>() {
             PyStrSubclassSerializer::new(pystr_subclass).serialize(serializer)
         } else if self.ctx.typeref.is_enum(self.obj) {
             PyEnumSerializer::new(self.obj, self.ctx, self.depth).serialize(serializer)
         } else if is_dataclass(self.obj) {
             PyDataclassSerializer::new(self.obj, self.ctx, self.depth).serialize(serializer)
-        } else if let Ok(py_dict) = self.obj.cast::<PyDict>() {
+        } else if let Some(py_dict) = self.obj.cast_opt::<PyDict>() {
             PyDictSerializer::new(py_dict, self.ctx, self.depth).serialize(serializer)
-        } else if let Ok(py_map) = self.obj.cast::<PyMapping>() {
+        } else if let Some(py_map) = self.obj.cast_opt::<PyMapping>() {
             PyMappingSerializer::new_with_depth(py_map, self.ctx, self.depth).serialize(serializer)
-        } else if let Ok(py_seq) = self.obj.cast::<PySequence>() {
+        } else if let Some(py_seq) = self.obj.cast_opt::<PySequence>() {
             PySequenceSerializer::new_with_depth(py_seq, self.ctx, self.depth).serialize(serializer)
         } else if let Some(default) = self.ctx.default {
             // call the default transformer fn and attempt to then serialize the result

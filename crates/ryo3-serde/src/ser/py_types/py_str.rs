@@ -64,7 +64,14 @@ impl Serialize for PyStrSubclassSerializer<'_, '_> {
     where
         S: Serializer,
     {
-        let s = self.obj.to_str().map_err(pyerr2sererr)?;
-        serializer.serialize_str(s)
+        // same fast read as exact `str`. `str` subclasses (AFAICT) have their
+        // utf8 pre-cached
+        #[expect(unsafe_code)]
+        let s = unsafe { pystr_read_fast_opt(self.obj) };
+        if let Some(s) = s {
+            serializer.serialize_str(s)
+        } else {
+            Err(pyerr2sererr(PyErr::fetch(self.obj.py())))
+        }
     }
 }
