@@ -37,6 +37,24 @@ build: cargo-test
 build-release:
     uv run maturin build --release --features "mimalloc"
 
+# build wheel w/ zig (glibc 2.17 / manylinux2014)
+build-zig *ARGS:
+    uv run maturin build --zig --compatibility manylinux2014 --profile release-thin --features "mimalloc" {{ ARGS }}
+
+# needs: rustup target add x86_64-unknown-linux-musl
+
+# build musl wheel w/ zig (no vendored libgcc_s) ~ cp314 to match check-zig-musl
+build-zig-musl *ARGS:
+    uv run maturin build --zig --target x86_64-unknown-linux-musl --compatibility musllinux_1_2 --profile release-thin -i "$(uv python find 3.14)" {{ ARGS }}
+
+# import-check the zig glibc wheel(s) in target/wheels on a glibc 2.17 box
+check-zig:
+    docker run --rm -v "$PWD/target/wheels:/wheels:ro" quay.io/pypa/manylinux2014_$(uname -m) sh -c 'set -e; ldd --version | head -1; for py in /opt/python/cp31[1-5]*/bin/python; do $py -m pip install -q --no-index --find-links /wheels ry && $py -m ry > /dev/null && echo "ok $py"; done'
+
+# import-check the musl wheel(s) in target/wheels on alpine
+check-zig-musl:
+    docker run --rm -v "$PWD/target/wheels:/wheels:ro" python:3.14-alpine sh -c 'pip install -q --no-index --find-links /wheels ry && python -m ry'
+
 # maturin develop release
 devrel:
     uv run maturin develop --release --features "mimalloc" --uv

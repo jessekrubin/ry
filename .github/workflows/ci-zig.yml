@@ -1,0 +1,179 @@
+name: ci-zig
+
+# experimental: build linux wheels w/ `maturin --zig` on the bare runner (no
+# manylinux container)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - "*"
+      - "*/*"
+      - "**"
+      - "!main"
+      - "!master"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE: release-thin
+  RY_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  linux-zig:
+    name: ${{ matrix.platform.target }} (${{ matrix.platform.manylinux }})
+    runs-on: ${{ matrix.platform.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            manylinux: "2_17"
+            features: "--features mimalloc"
+          # native arm runner ~ no qemu, glibc floor 2_28 to 2_17 (if aws-lc is not a pita)
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            manylinux: "2_17"
+            features: "--features mimalloc"
+          # zig links libunwind statically ~ no vendored libgcc_s
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            manylinux: musllinux_1_2
+            features: ""
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            manylinux: musllinux_1_2
+            features: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/ry-git-sha
+      - name: install-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: install-python
+        run: uv python install 3.11 3.12 3.13 3.14 3.14t 3.15 3.15t pypy3.11
+      - name: install-zig
+        # ziglang wheel just ships the zig binary ~ put it on PATH as `zig`
+        run: |
+          set -e
+          uv venv "$RUNNER_TEMP/zig-venv"
+          uv pip install --python "$RUNNER_TEMP/zig-venv" ziglang==0.17.0
+          zigbin=$(find "$RUNNER_TEMP/zig-venv" -path '*/ziglang/zig' -type f)
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -sf "$zigbin" "$RUNNER_TEMP/bin/zig"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/zig" version
+      - name: Build wheels
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+        with:
+          maturin-version: v1.16.0
+          target: ${{ matrix.platform.target }}
+          container: "off"
+          manylinux: ${{ matrix.platform.manylinux }}
+          args: --zig --out dist --interpreter 3.11 3.12 3.13 3.14 3.14t 3.15 3.15t pypy3.11 --profile ${{ env.CARGO_PROFILE }} ${{ matrix.platform.features }}
+          sccache: true
+      - name: inspect-wheels
+        run: |
+          set -e
+          ls -l dist
+          for whl in dist/*.whl; do unzip -l "$whl" | grep -E '\.so|\.libs/' ; done
+      - name: Upload wheels
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wheels-zig-${{ matrix.platform.target }}
+          path: dist
+
+      # glibc ~ native runner so the full suite runs (arm included)
+      - name: pytest
+        if: ${{ endsWith(matrix.platform.target, 'gnu') }}
+        run: |
+          set -e
+          uv venv --python 3.14 .venv
+          source .venv/bin/activate
+          uv pip install ry --no-index --no-deps --find-links dist --reinstall
+          python -m ry
+          uv pip install -r requirements.dev.txt
+          pytest
+
+      # glibc floor ~ fail if any .so wants a glibc symbol newer than 2.17
+      - name: check-glibc-symbols
+        if: ${{ endsWith(matrix.platform.target, 'gnu') }}
+        run: |
+          set -e
+          for whl in dist/*.whl; do
+            d=$(mktemp -d)
+            unzip -q "$whl" -d "$d"
+            max=$(find "$d" -name '*.so' -exec objdump -T {} + | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+            echo "$(basename "$whl") -> $max"
+            [ "$(printf '%s\nGLIBC_2.17\n' "$max" | sort -V | tail -1)" = "GLIBC_2.17" ]
+          done
+
+      # every wheel imports (pytest above only hits 3.14) ~ catches 3.14t/pypy abi weirdness
+      - name: import-all-interpreters
+        if: ${{ endsWith(matrix.platform.target, 'gnu') }}
+        run: |
+          set -e
+          for py in 3.11 3.12 3.13 3.14 3.14t 3.15 3.15t pypy3.11; do
+            uv venv -q --python "$py" "$RUNNER_TEMP/v-$py"
+            uv pip install -q --python "$RUNNER_TEMP/v-$py" ry --no-index --no-deps --find-links dist
+            "$RUNNER_TEMP/v-$py/bin/python" -m ry > /dev/null
+            echo "ok $py"
+          done
+
+      # import on an actual glibc 2.17 box (arm runner pulls the arm image)
+      - name: import-on-glibc-2.17
+        if: ${{ endsWith(matrix.platform.target, 'gnu') }}
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" "quay.io/pypa/manylinux2014_$(uname -m)" sh -c '
+            set -e
+            ldd --version | head -1
+            for py in /opt/python/cp31[1-5]*/bin/python; do
+              $py -m pip install -q --no-index --find-links /dist ry
+              $py -m ry > /dev/null
+              echo "ok $py"
+            done
+          '
+
+      # musl ~ only libc should be NEEDED (no libgcc_s)
+      - name: check-musl-needed
+        if: ${{ endsWith(matrix.platform.target, 'musl') }}
+        run: |
+          set -e
+          for whl in dist/*.whl; do
+            d=$(mktemp -d)
+            unzip -q "$whl" -d "$d"
+            needed=$(find "$d" -name '*.so' -exec readelf -d {} + | grep NEEDED || true)
+            echo "$(basename "$whl"):"
+            echo "$needed"
+            if echo "$needed" | grep -v 'libc\.musl\|libc\.so' | grep -q NEEDED; then
+              echo "unexpected NEEDED lib in $whl"
+              exit 1
+            fi
+          done
+
+      # musl ~ alpine natively (arm runner pulls the arm image)
+      - name: pytest-alpine
+        if: ${{ endsWith(matrix.platform.target, 'musl') }}
+        run: |
+          docker run --rm -v "$PWD:/io" -w /io -e TZ=America/Los_Angeles alpine:latest sh -c '
+            set -e
+            apk add py3-pip py3-virtualenv tzdata
+            python3 -m virtualenv /tmp/venv
+            . /tmp/venv/bin/activate
+            pip install ry --no-index --find-links dist --force-reinstall
+            python -m ry
+            pip install -r requirements.dev.txt
+            pytest
+          '
