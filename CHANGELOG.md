@@ -7,8 +7,10 @@
 
 ---
 
-## v0.0.115 [unreleased]
+## v0.0.115 [2026-12-11]
 
+- `ryo3-core`
+  - faster string-subclass reads for non-limited-abi/pypy (DANGERZONE)
 - `ryo3-jiff`
   - update to `v1.1.1`
   - make `now()` functions faster for tz lookup
