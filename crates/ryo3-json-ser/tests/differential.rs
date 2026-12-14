@@ -108,7 +108,15 @@ impl Serialize for FloatKeys {
 
 #[test]
 fn float_keys() {
-    check(&FloatKeys(vec![0.0, -0.0, 1.5, -1e-7, 1e22, f64::from(f32::MAX), 5e-324]));
+    check(&FloatKeys(vec![
+        0.0,
+        -0.0,
+        1.5,
+        -1e-7,
+        1e22,
+        f64::from(f32::MAX),
+        5e-324,
+    ]));
 }
 
 #[test]
