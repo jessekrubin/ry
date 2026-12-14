@@ -62,11 +62,22 @@ impl<'py> JsonSerializer<'py> {
     }
 
     fn to_vec<T: serde_core::Serialize>(&self, s: &T) -> Result<Vec<u8>, JsonSerError> {
+        let allow_inf_nan = self.opts.allow_inf_nan();
         if self.opts.fmt() {
-            ser::to_vec_pretty(s)
+            let ser = ser::Serializer::pretty();
+            Self::to_vec_with(ser.with_allow_inf_nan(allow_inf_nan), s)
         } else {
-            ser::to_vec(s)
+            let ser = ser::Serializer::compact();
+            Self::to_vec_with(ser.with_allow_inf_nan(allow_inf_nan), s)
         }
+    }
+
+    fn to_vec_with<F: ser::JsonFormat, T: serde_core::Serialize>(
+        mut ser: ser::Serializer<F>,
+        s: &T,
+    ) -> Result<Vec<u8>, JsonSerError> {
+        s.serialize(&mut ser)?;
+        Ok(ser.into_inner())
     }
 
     pub(crate) fn serialize_to_vec(&self, obj: Borrowed<'_, '_, PyAny>) -> PyResult<Vec<u8>> {
@@ -126,15 +137,9 @@ pub(crate) fn stringify_impl<'py>(
     py: Python<'py>,
     obj: &Bound<'py, PyAny>,
     default: Option<&'py Bound<'py, PyAny>>,
-    fmt: bool,
-    sort_keys: bool,
-    append_newline: bool,
+    opts: JsonSerOptions,
     dtype: PyJsonDtype,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let opts = JsonSerOptions::new()
-        .with_fmt(fmt)
-        .with_sort_keys(sort_keys)
-        .with_append_newline(append_newline);
     let serializer = JsonSerializer::new(default, opts)?;
     serializer.serialize_to_vec(obj.as_borrowed()).map(|v| {
         if dtype.is_pybytes() {
@@ -187,8 +192,14 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PyJsonDtype {
         fmt = false,
         sort_keys = false,
         append_newline = false,
+        allow_inf_nan = false,
         dtype = PyJsonDtype::RyBytes
     )
+)]
+#[expect(
+    clippy::too_many_arguments,
+    clippy::fn_params_excessive_bools,
+    reason = "python kwargs"
 )]
 pub fn stringify<'py>(
     py: Python<'py>,
@@ -197,9 +208,15 @@ pub fn stringify<'py>(
     fmt: bool,
     sort_keys: bool,
     append_newline: bool,
+    allow_inf_nan: bool,
     dtype: PyJsonDtype,
 ) -> PyResult<Bound<'py, PyAny>> {
-    stringify_impl(py, obj, default, fmt, sort_keys, append_newline, dtype)
+    let opts = JsonSerOptions::new()
+        .with_fmt(fmt)
+        .with_sort_keys(sort_keys)
+        .with_append_newline(append_newline)
+        .with_allow_inf_nan(allow_inf_nan);
+    stringify_impl(py, obj, default, opts, dtype)
 }
 
 #[pyfunction(
@@ -210,8 +227,14 @@ pub fn stringify<'py>(
         fmt = false,
         sort_keys = false,
         append_newline = false,
+        allow_inf_nan = false,
         dtype = PyJsonDtype::RyBytes
     )
+)]
+#[expect(
+    clippy::too_many_arguments,
+    clippy::fn_params_excessive_bools,
+    reason = "python kwargs"
 )]
 pub fn dumps<'py>(
     py: Python<'py>,
@@ -220,7 +243,13 @@ pub fn dumps<'py>(
     fmt: bool,
     sort_keys: bool,
     append_newline: bool,
+    allow_inf_nan: bool,
     dtype: PyJsonDtype,
 ) -> PyResult<Bound<'py, PyAny>> {
-    stringify_impl(py, obj, default, fmt, sort_keys, append_newline, dtype)
+    let opts = JsonSerOptions::new()
+        .with_fmt(fmt)
+        .with_sort_keys(sort_keys)
+        .with_append_newline(append_newline)
+        .with_allow_inf_nan(allow_inf_nan);
+    stringify_impl(py, obj, default, opts, dtype)
 }

@@ -2,6 +2,7 @@ use pyo3::exceptions::PyImportError;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 
+use crate::JsonSerOptions;
 use crate::serialize::{self, PyJsonDtype};
 
 static ORJSON_FRAGMENT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
@@ -23,6 +24,6 @@ pub fn orjson_default<'py>(
     obj: &Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyAny>> {
     // serialize (MAKING SURE IT IS A PYBYTES) and make an `orjson.Fragment`
-    serialize::stringify_impl(py, obj, None, false, false, false, PyJsonDtype::PyBytes)
+    serialize::stringify_impl(py, obj, None, JsonSerOptions::new(), PyJsonDtype::PyBytes)
         .and_then(|v| orjson_fragment(py, v))
 }

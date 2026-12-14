@@ -145,49 +145,53 @@ impl<F: JsonFormat> JsonWriter<F> {
     impl_write_int!(write_u64, u64);
     impl_write_int!(write_u128, u128);
 
-    // FUTURE: support optionally writing `-Infinity`/`Infinity`/`NaN`?
-
     #[inline]
     #[expect(unsafe_code)]
     pub(crate) fn write_f32(&mut self, v: f32) {
-        if v.is_finite() {
-            let mut b = zmij::Buffer::new();
-            let n = b.format_finite(v).len();
-            self.buf.reserve(ZMIJ_BUF_SIZE + RESERVE_MIN);
-            // SAFETY: reserved (see above); avoids memcpy call
-            unsafe {
-                let len = self.buf.len();
-                core::ptr::copy_nonoverlapping(
-                    (&raw const b).cast::<u8>(),
-                    self.buf.as_mut_ptr().add(len),
-                    ZMIJ_BUF_SIZE,
-                );
-                self.buf.set_len(len + n);
-            }
-        } else {
-            self.write_null();
+        debug_assert!(v.is_finite(), "f32 must be finite");
+        let mut b = zmij::Buffer::new();
+        let n = b.format_finite(v).len();
+        self.buf.reserve(ZMIJ_BUF_SIZE + RESERVE_MIN);
+        // SAFETY: reserved (see above); avoids memcpy call
+        unsafe {
+            let len = self.buf.len();
+            core::ptr::copy_nonoverlapping(
+                (&raw const b).cast::<u8>(),
+                self.buf.as_mut_ptr().add(len),
+                ZMIJ_BUF_SIZE,
+            );
+            self.buf.set_len(len + n);
         }
     }
 
     #[inline]
     #[expect(unsafe_code)]
     pub(crate) fn write_f64(&mut self, v: f64) {
-        if v.is_finite() {
-            let mut b = zmij::Buffer::new();
-            let n = b.format_finite(v).len();
-            self.buf.reserve(ZMIJ_BUF_SIZE + RESERVE_MIN);
-            // SAFETY: reserved (see above); avoids memcpy call
-            unsafe {
-                let len = self.buf.len();
-                core::ptr::copy_nonoverlapping(
-                    (&raw const b).cast::<u8>(),
-                    self.buf.as_mut_ptr().add(len),
-                    ZMIJ_BUF_SIZE,
-                );
-                self.buf.set_len(len + n);
-            }
+        debug_assert!(v.is_finite(), "f64 must be finite");
+        let mut b = zmij::Buffer::new();
+        let n = b.format_finite(v).len();
+        self.buf.reserve(ZMIJ_BUF_SIZE + RESERVE_MIN);
+        // SAFETY: reserved (see above); avoids memcpy call
+        unsafe {
+            let len = self.buf.len();
+            core::ptr::copy_nonoverlapping(
+                (&raw const b).cast::<u8>(),
+                self.buf.as_mut_ptr().add(len),
+                ZMIJ_BUF_SIZE,
+            );
+            self.buf.set_len(len + n);
+        }
+    }
+
+    /// nan/inf -> `NaN`/`Infinity`/`-Infinity` (ala cpython)
+    #[cold]
+    pub(crate) fn write_non_finite(&mut self, v: f64) {
+        if v.is_nan() {
+            self.raw(b"NaN");
+        } else if v.is_sign_positive() {
+            self.raw(b"Infinity");
         } else {
-            self.write_null();
+            self.raw(b"-Infinity");
         }
     }
 
@@ -252,6 +256,14 @@ impl<F: JsonFormat> JsonWriter<F> {
     impl_write_int_key!(write_u32_key, u32);
     impl_write_int_key!(write_u64_key, u64);
     impl_write_int_key!(write_u128_key, u128);
+
+    /// nan/inf map key -> `"NaN"`/`"Infinity"`/`"-Infinity"` (ala cpython)
+    #[cold]
+    pub(crate) fn write_non_finite_key(&mut self, v: f64) {
+        self.raw_byte(b'"');
+        self.write_non_finite(v);
+        self.raw_byte(b'"');
+    }
 
     #[inline]
     pub(crate) fn write_f32_key(&mut self, v: f32) {

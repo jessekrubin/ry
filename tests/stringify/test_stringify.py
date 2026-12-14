@@ -190,6 +190,29 @@ def test_inf_nan_neginf() -> None:
     assert parsed == dict.fromkeys(data)
 
 
+@pytest.mark.parametrize("fmt", [False, True])
+def test_allow_inf_nan(fmt: bool) -> None:  # noqa: FBT001
+    nan, inf = float("nan"), float("inf")
+    data = {"vals": [inf, nan, -inf, 1.5], "x": {"y": -inf}}
+    res = bytes(ry.stringify(data, allow_inf_nan=True, fmt=fmt))
+    # same as python's json
+    assert (
+        res
+        == json.dumps(
+            data, separators=None if fmt else (",", ":"), indent=2 if fmt else None
+        ).encode()
+    )
+    # round trips w/ ry.parse_json(allow_inf_nan=True)
+    parsed = ry.parse_json(res, allow_inf_nan=True)
+    assert repr(parsed) == repr(data)
+
+
+def test_allow_inf_nan_false_default() -> None:
+    data = [float("inf"), float("nan"), float("-inf")]
+    assert ry.stringify(data) == b"[null,null,null]"
+    assert ry.stringify(data, allow_inf_nan=False) == b"[null,null,null]"
+
+
 def test_typed_dict() -> None:
     """Test that `ry.stringify` handles TypedDicts correctly."""
 

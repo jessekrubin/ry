@@ -16,6 +16,7 @@ def stringify(
     fmt: bool = False,
     sort_keys: bool = False,
     append_newline: bool = False,
+    allow_inf_nan: bool = False,
     dtype: type[Bytes] = ...,
 ) -> Bytes: ...
 @t.overload
@@ -26,6 +27,7 @@ def stringify(
     fmt: bool = False,
     sort_keys: bool = False,
     append_newline: bool = False,
+    allow_inf_nan: bool = False,
     dtype: type[bytes],
 ) -> bytes: ...
 
@@ -112,6 +114,7 @@ class JSON:
         fmt: bool = False,
         sort_keys: bool = False,
         append_newline: bool = False,
+        allow_inf_nan: bool = False,
         dtype: type[Bytes] = ...,
     ) -> Bytes: ...
     @t.overload
@@ -123,6 +126,7 @@ class JSON:
         fmt: bool = False,
         sort_keys: bool = False,
         append_newline: bool = False,
+        allow_inf_nan: bool = False,
         dtype: type[bytes],
     ) -> bytes: ...
     @t.overload
@@ -134,6 +138,7 @@ class JSON:
         fmt: bool = False,
         sort_keys: bool = False,
         append_newline: bool = False,
+        allow_inf_nan: bool = False,
         dtype: type[Bytes] = ...,
     ) -> Bytes: ...
     @t.overload
@@ -145,6 +150,7 @@ class JSON:
         fmt: bool = False,
         sort_keys: bool = False,
         append_newline: bool = False,
+        allow_inf_nan: bool = False,
         dtype: type[bytes],
     ) -> bytes: ...
     @staticmethod

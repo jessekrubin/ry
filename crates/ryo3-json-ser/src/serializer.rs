@@ -53,6 +53,8 @@ pub fn to_string_pretty<T: ?Sized + ser::Serialize>(v: &T) -> Result<String> {
 /// JSON serializer with vec writer
 pub struct Serializer<F: JsonFormat> {
     w: JsonWriter<F>,
+    /// write `NaN`/`Infinity`/`-Infinity` (ala cpython) instead of `null`
+    allow_inf_nan: bool,
 }
 
 impl<F: JsonFormat> Serializer<F> {
@@ -60,7 +62,16 @@ impl<F: JsonFormat> Serializer<F> {
     pub fn with_capacity_and_format(capacity: usize, fmt: F) -> Self {
         Self {
             w: JsonWriter::with_capacity(capacity, fmt),
+            allow_inf_nan: false,
         }
+    }
+
+    /// write `NaN`/`Infinity`/`-Infinity` instead of `null` for non-finite floats
+    #[inline]
+    #[must_use]
+    pub fn with_allow_inf_nan(mut self, allow_inf_nan: bool) -> Self {
+        self.allow_inf_nan = allow_inf_nan;
+        self
     }
 
     #[inline]
@@ -72,12 +83,24 @@ impl<F: JsonFormat> Serializer<F> {
 impl Serializer<JsonFormatCompact> {
     #[inline]
     #[must_use]
+    pub fn compact() -> Self {
+        Self::compact_with_capacity(DEFAULT_CAPACITY)
+    }
+
+    #[inline]
+    #[must_use]
     pub fn compact_with_capacity(capacity: usize) -> Self {
         Self::with_capacity_and_format(capacity, JsonFormatCompact)
     }
 }
 
 impl Serializer<JsonFormatPretty<2>> {
+    #[inline]
+    #[must_use]
+    pub fn pretty() -> Self {
+        Self::pretty_with_capacity(DEFAULT_CAPACITY)
+    }
+
     #[inline]
     #[must_use]
     pub fn pretty_with_capacity(capacity: usize) -> Self {
@@ -164,13 +187,25 @@ impl<'a, F: JsonFormat> ser::Serializer for &'a mut Serializer<F> {
 
     #[inline]
     fn serialize_f32(self, v: f32) -> Result<()> {
-        self.w.write_f32(v);
+        if v.is_finite() {
+            self.w.write_f32(v);
+        } else if self.allow_inf_nan {
+            self.w.write_non_finite(f64::from(v));
+        } else {
+            self.w.write_null();
+        }
         Ok(())
     }
 
     #[inline]
     fn serialize_f64(self, v: f64) -> Result<()> {
-        self.w.write_f64(v);
+        if v.is_finite() {
+            self.w.write_f64(v);
+        } else if self.allow_inf_nan {
+            self.w.write_non_finite(v);
+        } else {
+            self.w.write_null();
+        }
         Ok(())
     }
 
@@ -568,6 +603,9 @@ impl<F: JsonFormat> ser::Serializer for MapKey<'_, F> {
         if v.is_finite() {
             self.0.w.write_f32_key(v);
             Ok(())
+        } else if self.0.allow_inf_nan {
+            self.0.w.write_non_finite_key(f64::from(v));
+            Ok(())
         } else {
             Err(JsonSerError::float_key_must_be_finite())
         }
@@ -576,6 +614,9 @@ impl<F: JsonFormat> ser::Serializer for MapKey<'_, F> {
     fn serialize_f64(self, v: f64) -> Result<()> {
         if v.is_finite() {
             self.0.w.write_f64_key(v);
+            Ok(())
+        } else if self.0.allow_inf_nan {
+            self.0.w.write_non_finite_key(v);
             Ok(())
         } else {
             Err(JsonSerError::float_key_must_be_finite())
@@ -812,6 +853,39 @@ mod tests {
         }
         let err = to_vec(&NanKey).expect_err("NaN key should fail");
         assert_eq!(err.to_string(), "float key must be finite");
+    }
+
+    #[test]
+    fn allow_inf_nan() {
+        use std::collections::BTreeMap;
+
+        use super::Serializer;
+        fn ser<T: Serialize>(v: &T, allow: bool) -> String {
+            let mut s = Serializer::compact_with_capacity(64).with_allow_inf_nan(allow);
+            v.serialize(&mut s).expect("serialization failed");
+            String::from_utf8(s.into_inner()).expect("utf8")
+        }
+        let vals = (f64::NAN, f64::INFINITY, f64::NEG_INFINITY, f32::NAN, 1.5f64);
+        assert_eq!(ser(&vals, false), "[null,null,null,null,1.5]");
+        assert_eq!(ser(&vals, true), "[NaN,Infinity,-Infinity,NaN,1.5]");
+
+        let mut m = BTreeMap::new();
+        m.insert("k", f64::NEG_INFINITY);
+        assert_eq!(ser(&m, true), r#"{"k":-Infinity}"#);
+
+        struct InfKey;
+        impl Serialize for InfKey {
+            fn serialize<S>(&self, s: S) -> core::result::Result<S::Ok, S::Error>
+            where
+                S: serde_core::Serializer,
+            {
+                use serde_core::ser::SerializeMap as _;
+                let mut m = s.serialize_map(Some(1))?;
+                m.serialize_entry(&f64::INFINITY, &1)?;
+                m.end()
+            }
+        }
+        assert_eq!(ser(&InfKey, true), r#"{"Infinity":1}"#);
     }
 
     #[test]

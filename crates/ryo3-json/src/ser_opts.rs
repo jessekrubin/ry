@@ -2,8 +2,10 @@ type JsonSerOpt = u8;
 const JSON_SER_FMT: JsonSerOpt = 1 << 0;
 const JSON_SER_SORT_KEYS: JsonSerOpt = 1 << 1;
 const JSON_SER_APPEND_NEWLINE: JsonSerOpt = 1 << 2;
+const JSON_SER_ALLOW_INF_NAN: JsonSerOpt = 1 << 3;
 
-/// JSON serialization options (`fmt`, `sort_keys`, `append_newline`) as bitflags
+/// JSON serialization options (`fmt`, `sort_keys`, `append_newline`,
+/// `allow_inf_nan`) as bitflags
 #[derive(Clone, Copy, Debug, Default)]
 pub struct JsonSerOptions(JsonSerOpt);
 
@@ -46,6 +48,16 @@ impl JsonSerOptions {
 
     #[inline]
     #[must_use]
+    pub const fn with_allow_inf_nan(self, allow_inf_nan: bool) -> Self {
+        if allow_inf_nan {
+            Self(self.0 | JSON_SER_ALLOW_INF_NAN)
+        } else {
+            self
+        }
+    }
+
+    #[inline]
+    #[must_use]
     pub const fn fmt(self) -> bool {
         self.0 & JSON_SER_FMT != 0
     }
@@ -60,5 +72,11 @@ impl JsonSerOptions {
     #[must_use]
     pub const fn append_newline(self) -> bool {
         self.0 & JSON_SER_APPEND_NEWLINE != 0
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn allow_inf_nan(self) -> bool {
+        self.0 & JSON_SER_ALLOW_INF_NAN != 0
     }
 }
