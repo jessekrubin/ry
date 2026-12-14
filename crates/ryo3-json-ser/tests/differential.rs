@@ -87,6 +87,31 @@ fn int_keys() {
 }
 
 #[test]
+fn bools_and_null() {
+    check(&[Some(true), Some(false), None]);
+    check(&BTreeMap::from([(true, 1), (false, 2)]));
+}
+
+struct FloatKeys(Vec<f64>);
+
+impl Serialize for FloatKeys {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap as _;
+        let mut m = s.serialize_map(Some(self.0.len()))?;
+        for k in &self.0 {
+            m.serialize_entry(k, &1)?;
+            m.serialize_entry(&(*k as f32), &2)?;
+        }
+        m.end()
+    }
+}
+
+#[test]
+fn float_keys() {
+    check(&FloatKeys(vec![0.0, -0.0, 1.5, -1e-7, 1e22, f64::from(f32::MAX), 5e-324]));
+}
+
+#[test]
 fn strings() {
     // escapable char at every position
     for len in 1..=40 {

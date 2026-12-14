@@ -14,12 +14,7 @@ macro_rules! impl_write_int {
     ($name:ident, $int_type:ty) => {
         #[inline]
         pub(crate) fn $name(&mut self, v: $int_type) {
-            let c = self.reserve_cursor();
-            // SAFETY: `MAX_LEN` <= `RESERVE_MIN`
-            #[expect(unsafe_code)]
-            unsafe {
-                self.set_len_to(c.push_int(v));
-            }
+            self.raw_int(v);
         }
     };
 }
@@ -87,20 +82,6 @@ impl<F: JsonFormat> JsonWriter<F> {
         }
     }
 
-    /// write n+1 raw bytes
-    #[inline]
-    #[expect(unsafe_code)]
-    pub(crate) fn raw(&mut self, v: &[u8]) {
-        debug_assert!(!v.is_empty(), "raw bytes aint not empty");
-        self.buf.reserve(v.len() + RESERVE_MIN);
-        // SAFETY: just reserved
-        unsafe {
-            let len = self.buf.len();
-            core::ptr::copy_nonoverlapping(v.as_ptr(), self.buf.as_mut_ptr().add(len), v.len());
-            self.buf.set_len(len + v.len());
-        }
-    }
-
     /// reserve `RESERVE_MIN` and get a cursor at the end of buf
     #[inline]
     fn reserve_cursor(&mut self) -> JsonCursor {
@@ -123,6 +104,44 @@ impl<F: JsonFormat> JsonWriter<F> {
         }
     }
 
+    /// one `N` byte memstore
+    #[inline]
+    fn raw<const N: usize>(&mut self, bytes: [u8; N]) {
+        self.raw_n(bytes, N);
+    }
+
+    /// store all `N` bytes keeping only `n` of the ones written/stored
+    #[inline]
+    fn raw_n<const N: usize>(&mut self, bytes: [u8; N], n: usize) {
+        debug_assert!(n <= N);
+        let c = self.reserve_cursor();
+        // SAFETY: `N` < `RESERVE_MIN`, `n` <= `N`
+        #[expect(unsafe_code)]
+        unsafe {
+            self.set_len_to(c.push_n(bytes, n));
+        }
+    }
+
+    #[inline]
+    fn raw_int<I: itoap::Integer>(&mut self, v: I) {
+        let c = self.reserve_cursor();
+        // SAFETY: `MAX_LEN` < `RESERVE_MIN`
+        #[expect(unsafe_code)]
+        unsafe {
+            self.set_len_to(c.push_int(v));
+        }
+    }
+
+    #[inline]
+    fn raw_float<T: zmij::Float>(&mut self, v: T) {
+        let c = self.reserve_cursor();
+        // SAFETY: zmij buffer < `RESERVE_MIN`
+        #[expect(unsafe_code)]
+        unsafe {
+            self.set_len_to(c.push_float(v));
+        }
+    }
+
     /// format indent + restore the slack
     #[inline]
     fn indent(&mut self) {
@@ -138,16 +157,17 @@ impl<F: JsonFormat> JsonWriter<F> {
 
     #[inline]
     pub(crate) fn write_null(&mut self) {
-        self.raw(b"null");
+        self.raw(*b"null");
     }
 
     #[inline]
     pub(crate) fn write_bool(&mut self, v: bool) {
-        if v {
-            self.raw(b"true");
+        let (bytes, n) = if v {
+            (*b"true\0\0\0\0", 4)
         } else {
-            self.raw(b"false");
-        }
+            (*b"false\0\0\0", 5)
+        };
+        self.raw_n(bytes, n);
     }
 
     impl_write_int!(write_i8, i8);
@@ -166,12 +186,7 @@ impl<F: JsonFormat> JsonWriter<F> {
     #[inline]
     pub(crate) fn write_f32(&mut self, v: f32) {
         if v.is_finite() {
-            let c = self.reserve_cursor();
-            // SAFETY: zmij buffer < `RESERVE_MIN`
-            #[expect(unsafe_code)]
-            unsafe {
-                self.set_len_to(c.push_float(v));
-            }
+            self.raw_float(v);
         } else {
             self.write_null();
         }
@@ -180,12 +195,7 @@ impl<F: JsonFormat> JsonWriter<F> {
     #[inline]
     pub(crate) fn write_f64(&mut self, v: f64) {
         if v.is_finite() {
-            let c = self.reserve_cursor();
-            // SAFETY: zmij buffer < `RESERVE_MIN`
-            #[expect(unsafe_code)]
-            unsafe {
-                self.set_len_to(c.push_float(v));
-            }
+            self.raw_float(v);
         } else {
             self.write_null();
         }
@@ -235,11 +245,12 @@ impl<F: JsonFormat> JsonWriter<F> {
     // ------------------------------------------------------------------------
     #[inline]
     pub(crate) fn write_bool_key(&mut self, v: bool) {
-        if v {
-            self.raw(br#""true""#);
+        let (bytes, n) = if v {
+            (*b"\"true\"\0", 6)
         } else {
-            self.raw(br#""false""#);
-        }
+            (*b"\"false\"", 7)
+        };
+        self.raw_n(bytes, n);
     }
 
     impl_write_int_key!(write_i8_key, i8);
@@ -256,17 +267,23 @@ impl<F: JsonFormat> JsonWriter<F> {
     #[inline]
     pub(crate) fn write_f32_key(&mut self, v: f32) {
         debug_assert!(v.is_finite(), "f32 key must be finite");
-        self.raw_byte(b'"');
-        self.raw(zmij::Buffer::new().format_finite(v).as_bytes());
-        self.raw_byte(b'"');
+        let c = self.reserve_cursor();
+        // SAFETY: quotes + zmij buffer < `RESERVE_MIN`
+        #[expect(unsafe_code)]
+        unsafe {
+            self.set_len_to(c.push(*b"\"").push_float(v).push(*b"\""));
+        }
     }
 
     #[inline]
     pub(crate) fn write_f64_key(&mut self, v: f64) {
         debug_assert!(v.is_finite(), "f64 key must be finite");
-        self.raw_byte(b'"');
-        self.raw(zmij::Buffer::new().format_finite(v).as_bytes());
-        self.raw_byte(b'"');
+        let c = self.reserve_cursor();
+        // SAFETY: quotes + zmij buffer < `RESERVE_MIN`
+        #[expect(unsafe_code)]
+        unsafe {
+            self.set_len_to(c.push(*b"\"").push_float(v).push(*b"\""));
+        }
     }
     // ------------------------------------------------------------------------
     // structure

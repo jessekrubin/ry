@@ -28,6 +28,18 @@ impl JsonCursor {
         }
     }
 
+    /// store all `N` bytes, keep `n`
+    ///
+    /// # Safety
+    /// `N` bytes reserved, `n <= N`
+    #[inline(always)]
+    pub(crate) const unsafe fn push_n<const N: usize>(self, bytes: [u8; N], n: usize) -> Self {
+        unsafe {
+            self.0.cast::<[u8; N]>().write_unaligned(bytes);
+            Self(self.0.add(n))
+        }
+    }
+
     /// # Safety
     /// `I::MAX_LEN` bytes reserved
     #[inline(always)]
