@@ -2274,6 +2274,7 @@ version = "0.0.116"
 dependencies = [
  "criterion",
  "itoap",
+ "serde",
  "serde_core",
  "serde_json",
  "zmij",

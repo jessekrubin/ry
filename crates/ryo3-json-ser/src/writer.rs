@@ -1,9 +1,9 @@
 //! JSON byte(s) writer
+use super::cursor::JsonCursor;
 use super::escape;
 use super::format::JsonFormat;
 
 const RESERVE_MIN: usize = 64;
-const ZMIJ_BUF_SIZE: usize = size_of::<zmij::Buffer>();
 
 pub(crate) struct JsonWriter<F: JsonFormat> {
     buf: Vec<u8>,
@@ -14,13 +14,11 @@ macro_rules! impl_write_int {
     ($name:ident, $int_type:ty) => {
         #[inline]
         pub(crate) fn $name(&mut self, v: $int_type) {
-            self.buf.reserve(RESERVE_MIN);
-            // SAFETY: just reserved `MAX_LEN`
+            let c = self.reserve_cursor();
+            // SAFETY: `MAX_LEN` <= `RESERVE_MIN`
             #[expect(unsafe_code)]
             unsafe {
-                let len = self.buf.len();
-                let n = itoap::write_to_ptr(self.buf.as_mut_ptr().add(len), v);
-                self.buf.set_len(len + n);
+                self.set_len_to(c.push_int(v));
             }
         }
     };
@@ -30,16 +28,12 @@ macro_rules! impl_write_int_key {
     ($name:ident, $int_type:ty) => {
         #[inline]
         pub(crate) fn $name(&mut self, v: $int_type) {
-            self.buf.reserve(RESERVE_MIN);
-            self.raw_byte(b'"');
-            // SAFETY: just reserved `MAX_LEN`
+            let c = self.reserve_cursor();
+            // SAFETY: quotes + `MAX_LEN` <= `RESERVE_MIN`
             #[expect(unsafe_code)]
             unsafe {
-                let len = self.buf.len();
-                let n = itoap::write_to_ptr(self.buf.as_mut_ptr().add(len), v);
-                self.buf.set_len(len + n);
+                self.set_len_to(c.push(*b"\"").push_int(v).push(*b"\""));
             }
-            self.raw_byte(b'"');
         }
     };
 }
@@ -107,6 +101,28 @@ impl<F: JsonFormat> JsonWriter<F> {
         }
     }
 
+    /// reserve `RESERVE_MIN` and get a cursor at the end of buf
+    #[inline]
+    fn reserve_cursor(&mut self) -> JsonCursor {
+        self.buf.reserve(RESERVE_MIN);
+        // SAFETY: just reserved
+        #[expect(unsafe_code)]
+        unsafe {
+            JsonCursor::new(self.buf.as_mut_ptr().add(self.buf.len()))
+        }
+    }
+
+    /// # Safety
+    /// `end` must come from `reserve_cursor` and everything before it written
+    #[inline]
+    #[expect(unsafe_code)]
+    unsafe fn set_len_to(&mut self, end: JsonCursor) {
+        unsafe {
+            let len = end.as_ptr().offset_from_unsigned(self.buf.as_ptr());
+            self.buf.set_len(len);
+        }
+    }
+
     /// format indent + restore the slack
     #[inline]
     fn indent(&mut self) {
@@ -148,21 +164,13 @@ impl<F: JsonFormat> JsonWriter<F> {
     // FUTURE: support optionally writing `-Infinity`/`Infinity`/`NaN`?
 
     #[inline]
-    #[expect(unsafe_code)]
     pub(crate) fn write_f32(&mut self, v: f32) {
         if v.is_finite() {
-            let mut b = zmij::Buffer::new();
-            let n = b.format_finite(v).len();
-            self.buf.reserve(ZMIJ_BUF_SIZE + RESERVE_MIN);
-            // SAFETY: reserved (see above); avoids memcpy call
+            let c = self.reserve_cursor();
+            // SAFETY: zmij buffer < `RESERVE_MIN`
+            #[expect(unsafe_code)]
             unsafe {
-                let len = self.buf.len();
-                core::ptr::copy_nonoverlapping(
-                    (&raw const b).cast::<u8>(),
-                    self.buf.as_mut_ptr().add(len),
-                    ZMIJ_BUF_SIZE,
-                );
-                self.buf.set_len(len + n);
+                self.set_len_to(c.push_float(v));
             }
         } else {
             self.write_null();
@@ -170,21 +178,13 @@ impl<F: JsonFormat> JsonWriter<F> {
     }
 
     #[inline]
-    #[expect(unsafe_code)]
     pub(crate) fn write_f64(&mut self, v: f64) {
         if v.is_finite() {
-            let mut b = zmij::Buffer::new();
-            let n = b.format_finite(v).len();
-            self.buf.reserve(ZMIJ_BUF_SIZE + RESERVE_MIN);
-            // SAFETY: reserved (see above); avoids memcpy call
+            let c = self.reserve_cursor();
+            // SAFETY: zmij buffer < `RESERVE_MIN`
+            #[expect(unsafe_code)]
             unsafe {
-                let len = self.buf.len();
-                core::ptr::copy_nonoverlapping(
-                    (&raw const b).cast::<u8>(),
-                    self.buf.as_mut_ptr().add(len),
-                    ZMIJ_BUF_SIZE,
-                );
-                self.buf.set_len(len + n);
+                self.set_len_to(c.push_float(v));
             }
         } else {
             self.write_null();
