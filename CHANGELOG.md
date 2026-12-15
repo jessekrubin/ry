@@ -7,6 +7,13 @@
 
 ---
 
+## v0.0.116 [unreleased]
+
+- `ryo3-walkdir`
+  - update to version 3
+
+---
+
 ## v0.0.115 [2026-12-11]
 
 - `ryo3-core`
