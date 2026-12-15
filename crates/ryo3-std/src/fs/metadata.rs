@@ -1,21 +1,12 @@
 use std::io;
-use std::path::Path;
 use std::time::SystemTime;
 
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use crate::fs::{FileTypeKind, RyFileType};
+use crate::fs::{RyFileType, RyPermissions};
 
-// ============================================================================
-// FsMetadata
-// ============================================================================
-
-/// metadata-ish thing that can back a `ry.Metadata`
-///
-/// `std::fs::Metadata` impls this here; other libs (eg walkdir 3, which has
-/// its own `Metadata` type) impl it on a newtype in their own crate so
-/// ryo3-std never has to depend on them.
+/// backs `ry.Metadata` ~ non-std libs impl it on a newtype
 pub trait FsMetadata: Send + Sync + 'static {
     fn file_type(&self) -> RyFileType;
     fn len(&self) -> u64;
@@ -23,6 +14,22 @@ pub trait FsMetadata: Send + Sync + 'static {
     fn modified(&self) -> io::Result<SystemTime>;
     fn accessed(&self) -> io::Result<SystemTime>;
     fn created(&self) -> io::Result<SystemTime>;
+
+    fn is_dir(&self) -> bool {
+        self.file_type().kind() == crate::fs::FileTypeKind::Dir
+    }
+
+    fn is_file(&self) -> bool {
+        self.file_type().kind() == crate::fs::FileTypeKind::File
+    }
+
+    fn is_symlink(&self) -> bool {
+        self.file_type().kind().is_symlink()
+    }
+
+    fn readonly(&self) -> bool {
+        self.permissions().readonly()
+    }
 
     fn is_empty(&self) -> bool {
         self.len() == 0
@@ -59,22 +66,31 @@ impl FsMetadata for std::fs::Metadata {
     fn created(&self) -> io::Result<SystemTime> {
         Self::created(self)
     }
-}
 
-// ============================================================================
-// Metadata
-// ============================================================================
+    #[inline]
+    fn is_dir(&self) -> bool {
+        Self::is_dir(self)
+    }
+
+    #[inline]
+    fn is_file(&self) -> bool {
+        Self::is_file(self)
+    }
+
+    #[inline]
+    fn is_symlink(&self) -> bool {
+        Self::is_symlink(self)
+    }
+
+    #[inline]
+    fn readonly(&self) -> bool {
+        Self::permissions(self).readonly()
+    }
+}
 
 #[pyclass(name = "Metadata", frozen, immutable_type)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
-pub struct RyMetadata(Box<dyn FsMetadata>);
-
-impl<T: FsMetadata> From<T> for RyMetadata {
-    #[inline]
-    fn from(m: T) -> Self {
-        Self(Box::new(m))
-    }
-}
+pub struct RyMetadata(pub(crate) Box<dyn FsMetadata>);
 
 #[pymethods]
 impl RyMetadata {
@@ -126,19 +142,19 @@ impl RyMetadata {
     #[getter]
     #[must_use]
     fn is_dir(&self) -> bool {
-        self.0.file_type().kind() == FileTypeKind::Dir
+        self.0.is_dir()
     }
 
     #[getter]
     #[must_use]
     fn is_file(&self) -> bool {
-        self.0.file_type().kind() == FileTypeKind::File
+        self.0.is_file()
     }
 
     #[getter]
     #[must_use]
     fn is_symlink(&self) -> bool {
-        self.0.file_type().kind() == FileTypeKind::Symlink
+        self.0.is_symlink()
     }
 
     #[getter]
@@ -162,86 +178,11 @@ impl RyMetadata {
     #[getter]
     #[must_use]
     fn readonly(&self) -> bool {
-        self.0.permissions().readonly()
+        self.0.readonly()
     }
 
     #[getter]
     fn permissions(&self) -> RyPermissions {
         self.0.permissions()
-    }
-}
-
-// ============================================================================
-// Permissions
-// ============================================================================
-
-#[pyclass(name = "Permissions", frozen, immutable_type, eq)]
-#[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
-#[derive(Clone, Debug)]
-pub struct RyPermissions(PermissionsInner);
-
-#[derive(Clone, Debug)]
-enum PermissionsInner {
-    Std(std::fs::Permissions),
-    Faux { readonly: bool },
-}
-
-impl PartialEq for RyPermissions {
-    fn eq(&self, other: &Self) -> bool {
-        match (&self.0, &other.0) {
-            (PermissionsInner::Std(a), PermissionsInner::Std(b)) => a == b,
-            _ => self.readonly() == other.readonly(),
-        }
-    }
-}
-
-impl Eq for RyPermissions {}
-
-impl From<std::fs::Permissions> for RyPermissions {
-    fn from(p: std::fs::Permissions) -> Self {
-        Self(PermissionsInner::Std(p))
-    }
-}
-
-impl RyPermissions {
-    #[must_use]
-    pub fn new(p: std::fs::Permissions) -> Self {
-        Self::from(p)
-    }
-
-    #[must_use]
-    pub fn from_readonly(readonly: bool) -> Self {
-        Self(PermissionsInner::Faux { readonly })
-    }
-
-    pub(crate) fn to_std_for(&self, path: &Path) -> io::Result<std::fs::Permissions> {
-        match &self.0 {
-            PermissionsInner::Std(p) => Ok(p.clone()),
-            PermissionsInner::Faux { readonly } => {
-                let mut p = std::fs::metadata(path)?.permissions();
-                p.set_readonly(*readonly);
-                Ok(p)
-            }
-        }
-    }
-}
-
-#[pymethods]
-impl RyPermissions {
-    #[getter]
-    #[must_use]
-    fn readonly(&self) -> bool {
-        match &self.0 {
-            PermissionsInner::Std(p) => p.readonly(),
-            PermissionsInner::Faux { readonly } => *readonly,
-        }
-    }
-
-    fn __repr__(&self) -> &str {
-        if self.readonly() {
-            "Permissions<readonly=True>"
-        } else {
-            "Permissions<readonly=False>"
-        }
     }
 }

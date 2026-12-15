@@ -85,3 +85,18 @@ def test_read_file_missing_pathlike(tmp_path: Path) -> None:
         ry.read_bytes(p)
     with pytest.raises(FileNotFoundError):
         ry.read_text(p)
+
+
+def test_write_str(tmp_path: Path) -> None:
+    p = tmp_path / "test.txt"
+    assert ry.write_str(p, "hello") == 5
+    assert ry.read_str(p) == "hello"
+
+
+def test_permissions_exported(tmp_path: Path) -> None:
+    p = tmp_path / "test.txt"
+    p.write_text("hello")
+    perms = ry.metadata(p).permissions
+    assert isinstance(perms, ry.Permissions)
+    assert perms == ry.metadata(p).permissions
+    ry.set_permissions(p, perms)

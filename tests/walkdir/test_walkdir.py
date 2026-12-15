@@ -98,7 +98,6 @@ if __name__ == "__main__":
 
 
 def test_walkdir_entry_metadata_matches_std(tmp_path: Path) -> None:
-    """walkdir 3 has its own metadata types which ry papers over"""
     mk_dir_tree(tmp_path)
     entries = ry.walkdir(tmp_path).collect()
     assert entries

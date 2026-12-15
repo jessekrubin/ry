@@ -1,375 +1,22 @@
 mod buffered_file;
+mod dir_entry;
 mod file_read_stream;
 mod file_type;
-mod fs_metadata;
-use std::convert::Into;
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+mod from;
+mod functions;
+mod metadata;
+mod permissions;
+mod read_dir;
 
 pub use buffered_file::{BUF_SIZE, BufferedFile};
+pub use dir_entry::RyDirEntry;
 pub use file_read_stream::FileReadStreamOptions;
+use file_read_stream::RyFileReadStream;
 pub use file_type::{FileTypeKind, RyFileType};
-pub use fs_metadata::{FsMetadata, RyMetadata, RyPermissions};
-use pyo3::exceptions::PyRuntimeError;
+pub use metadata::{FsMetadata, RyMetadata};
+pub use permissions::RyPermissions;
 use pyo3::prelude::*;
-use pyo3::types::PyBytes;
-use ryo3_bytes::RyBytes;
-use ryo3_core::PyIoResultExt;
-use ryo3_core::repr::PyStrRepr;
-use ryo3_core::types::{PathLike, PyUtf8Bytes};
-use ryo3_macro_rules::py_type_err;
-
-use crate::fs::file_read_stream::RyFileReadStream;
-
-#[pyclass(name = "DirEntry", frozen, immutable_type)]
-#[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
-pub struct RyDirEntry(std::fs::DirEntry);
-
-impl From<std::fs::DirEntry> for RyDirEntry {
-    fn from(de: std::fs::DirEntry) -> Self {
-        Self(de)
-    }
-}
-
-#[pymethods]
-impl RyDirEntry {
-    fn __repr__(&self) -> String {
-        let path = self.0.path();
-        let path = path.to_string_lossy();
-        format!("DirEntry({})", PyStrRepr::new(&path).single_quote())
-    }
-
-    #[must_use]
-    fn __fspath__(&self) -> OsString {
-        self.0.path().into_os_string()
-    }
-
-    #[getter]
-    fn path(&self) -> PathBuf {
-        self.0.path()
-    }
-
-    #[getter]
-    fn filename(&self) -> OsString {
-        self.0.file_name()
-    }
-
-    fn file_type(&self) -> PyResult<RyFileType> {
-        let file_type = self.0.file_type().map_py_io_err_with_path(self.0.path())?;
-        Ok(RyFileType::from(file_type))
-    }
-
-    fn metadata(&self) -> PyResult<RyMetadata> {
-        let metadata = self.0.metadata().map_py_io_err_with_path(self.0.path())?;
-        Ok(RyMetadata::from(metadata))
-    }
-}
-
-// ============================================================================
-// FUNCTIONS
-// ============================================================================
-
-#[pyfunction]
-#[pyo3(
-    signature = (
-        path,
-        read_size = 65_536,
-        *,
-        offset = 0,
-        buffered = true,
-        strict = true
-    )
-)]
-pub fn read_stream(
-    path: PathBuf,
-    read_size: usize,
-    offset: u64,
-    buffered: bool,
-    strict: bool,
-) -> PyResult<RyFileReadStream> {
-    RyFileReadStream::py_new(path, read_size, offset, buffered, strict)
-}
-
-#[pyfunction]
-pub fn read(py: Python<'_>, path: PathLike) -> PyResult<RyBytes> {
-    let fbytes = py
-        .detach(|| std::fs::read(&path))
-        .map(Into::into)
-        .map_py_io_err_with_path(path)?;
-    Ok(fbytes)
-}
-
-#[pyfunction]
-pub fn read_bytes(py: Python<'_>, path: PathLike) -> PyResult<Py<PyAny>> {
-    let fbytes = py
-        .detach(|| std::fs::read(&path))
-        .map_py_io_err_with_path(path)?;
-    Ok(PyBytes::new(py, &fbytes).into())
-}
-
-#[pyfunction]
-pub fn read_text(py: Python<'_>, path: PathLike) -> PyResult<PyUtf8Bytes> {
-    let fbytes = py
-        .detach(|| std::fs::read(&path))
-        .map_py_io_err_with_path(path)?;
-    Ok(fbytes.into())
-}
-
-fn write_impl<P: AsRef<Path>, C: AsRef<[u8]>>(fspath: P, b: C) -> PyResult<usize> {
-    std::fs::write(fspath.as_ref(), b.as_ref()).map_py_io_err_with_path(fspath)?;
-    Ok(b.as_ref().len())
-}
-
-#[pyfunction]
-pub fn read_link(path: PathBuf) -> PyResult<PathBuf> {
-    std::fs::read_link(&path).map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn read_to_string(py: Python<'_>, path: PathBuf) -> PyResult<String> {
-    py.detach(|| std::fs::read_to_string(&path))
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn read_str(py: Python<'_>, path: PathBuf) -> PyResult<String> {
-    read_to_string(py, path)
-}
-
-#[pyfunction]
-pub fn write(py: Python<'_>, path: PathBuf, data: &Bound<'_, PyAny>) -> PyResult<usize> {
-    if let Ok(pystr) = data.cast_exact::<pyo3::types::PyString>() {
-        let s = pystr.extract::<&str>()?;
-        let bytes = s.as_bytes();
-        py.detach(|| write_impl(path, bytes))
-    } else if let Ok(b) = data.extract::<RyBytes>() {
-        py.detach(|| write_impl(path, &b))
-    } else {
-        py_type_err!("write - expected str, bytes, bytes-like or buffer-protocol object")
-    }
-}
-
-#[pyfunction]
-pub fn write_bytes(py: Python<'_>, path: PathBuf, buf: &Bound<'_, PyAny>) -> PyResult<usize> {
-    let bref = buf.extract::<RyBytes>()?;
-    py.detach(|| write_impl(path, &bref))
-}
-
-#[pyfunction]
-pub fn write_text(py: Python<'_>, path: PathBuf, s: &str) -> PyResult<usize> {
-    let str_bytes = s.as_bytes();
-    py.detach(|| std::fs::write(&path, str_bytes))
-        .map_py_io_err_with_path(path)?;
-    Ok(str_bytes.len())
-}
-
-#[pyfunction]
-pub fn write_str(py: Python<'_>, path: PathBuf, string: &str) -> PyResult<usize> {
-    write_text(py, path, string)
-}
-
-#[pyfunction]
-pub fn rename(py: Python<'_>, from: PathBuf, to: PathBuf) -> PyResult<()> {
-    py.detach(|| std::fs::rename(&from, &to))
-        .map_py_io_err_with_src_dst(from, to)
-}
-
-#[pyfunction]
-pub fn metadata(path: PathLike) -> PyResult<RyMetadata> {
-    let metadata = std::fs::metadata(&path).map_py_io_err_with_path(path)?;
-    Ok(RyMetadata::from(metadata))
-}
-
-#[pyfunction]
-pub fn copy(py: Python<'_>, from: PathBuf, to: PathBuf) -> PyResult<u64> {
-    py.detach(|| std::fs::copy(&from, &to))
-        .map_py_io_err_with_src_dst(from, to)
-}
-
-#[pyfunction]
-pub fn remove_file(py: Python<'_>, path: PathLike) -> PyResult<()> {
-    py.detach(|| std::fs::remove_file(&path))
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn remove_dir(py: Python<'_>, path: PathLike) -> PyResult<()> {
-    py.detach(|| std::fs::remove_dir(&path))
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn remove_dir_all(py: Python<'_>, path: PathLike) -> PyResult<()> {
-    py.detach(|| std::fs::remove_dir_all(&path))
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn create_dir(py: Python<'_>, path: PathLike) -> PyResult<()> {
-    py.detach(|| std::fs::create_dir(&path))
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn create_dir_all(py: Python<'_>, path: PathLike) -> PyResult<()> {
-    py.detach(|| std::fs::create_dir_all(&path))
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn canonicalize(py: Python<'_>, path: PathLike) -> PyResult<PathLike> {
-    match path {
-        PathLike::PathBuf(p) => {
-            let resolved = py
-                .detach(|| std::fs::canonicalize(&p))
-                .map_py_io_err_with_path(p)?;
-            Ok(PathLike::PathBuf(resolved))
-        }
-        PathLike::PyStr(s) => {
-            let resolved = py
-                .detach(|| std::fs::canonicalize(&*s))
-                .map_py_io_err_with_path(&*s)?;
-            Ok(PathLike::Str(resolved.to_string_lossy().to_string()))
-        }
-        PathLike::Str(s) => {
-            let resolved = py
-                .detach(|| std::fs::canonicalize(&s))
-                .map_py_io_err_with_path(s)?;
-            Ok(PathLike::Str(resolved.to_string_lossy().to_string()))
-        }
-    }
-}
-
-#[pyfunction]
-pub fn exists(path: PathBuf) -> PyResult<bool> {
-    std::fs::exists(&path).map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn hard_link(py: Python<'_>, original: PathBuf, link: PathBuf) -> PyResult<()> {
-    py.detach(|| std::fs::hard_link(&original, &link))
-        .map_py_io_err_with_src_dst(original, link)
-}
-
-#[pyfunction]
-pub fn set_permissions(py: Python<'_>, path: PathBuf, perm: &RyPermissions) -> PyResult<()> {
-    py.detach(|| std::fs::set_permissions(&path, perm.to_std_for(&path)?))
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-pub fn soft_link(py: Python<'_>, original: PathBuf, link: PathBuf) -> PyResult<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs as unix_fs;
-        py.detach(|| unix_fs::symlink(&original, &link))
-            .map_py_io_err_with_src_dst(original, link)
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs as windows_fs;
-        let metadata = py
-            .detach(|| std::fs::metadata(&original))
-            .map_py_io_err_with_path(&original)?;
-        if metadata.is_dir() {
-            py.detach(|| windows_fs::symlink_dir(&original, &link))
-                .map_py_io_err_with_src_dst(original, link)
-        } else {
-            py.detach(|| windows_fs::symlink_file(&original, &link))
-                .map_py_io_err_with_src_dst(original, link)
-        }
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        pytodo!("soft_link is not implemented on this platform");
-    }
-}
-
-#[pyfunction]
-pub fn symlink_metadata(path: PathBuf) -> PyResult<RyMetadata> {
-    std::fs::symlink_metadata(&path)
-        .map(RyMetadata::from)
-        .map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-#[expect(clippy::needless_pass_by_value)]
-pub fn read_dir(path: PathLike) -> PyResult<RyReadDir> {
-    let path_ref = path.as_ref();
-    let iter = std::fs::read_dir(path_ref).map_py_io_err_with_path(path_ref)?;
-    Ok(RyReadDir {
-        path: path_ref.to_path_buf(),
-        iter: Mutex::new(iter),
-    })
-}
-
-#[pyclass(name = "ReadDir", frozen, immutable_type)]
-#[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
-pub struct RyReadDir {
-    path: PathBuf,
-    iter: Mutex<std::fs::ReadDir>,
-}
-
-#[pymethods]
-impl RyReadDir {
-    fn __repr__(&self) -> String {
-        format!("{self}")
-    }
-
-    fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
-        slf
-    }
-
-    fn __next__(&self) -> PyResult<Option<RyDirEntry>> {
-        if let Ok(mut iter) = self.iter.lock() {
-            match iter.next() {
-                Some(Ok(entry)) => Ok(Some(RyDirEntry::from(entry))),
-                _ => Ok(None),
-            }
-        } else {
-            Err(PyRuntimeError::new_err("ReadDir lock poisoned"))
-        }
-    }
-
-    fn collect(&self) -> PyResult<Vec<RyDirEntry>> {
-        let mut paths = vec![];
-        let mut iter = self
-            .iter
-            .lock()
-            .map_err(|_| PyRuntimeError::new_err("ReadDir lock poisoned"))?;
-        for entry in iter.by_ref() {
-            match entry {
-                Ok(entry) => paths.push(RyDirEntry::from(entry)),
-                Err(_) => break,
-            }
-        }
-        Ok(paths)
-    }
-
-    #[pyo3(signature = (n = 1))]
-    fn take(&self, n: usize) -> PyResult<Vec<RyDirEntry>> {
-        let mut paths = vec![];
-        let mut iter = self
-            .iter
-            .lock()
-            .map_err(|_| PyRuntimeError::new_err("ReadDir lock poisoned"))?;
-        for entry in iter.by_ref().take(n) {
-            match entry {
-                Ok(entry) => paths.push(RyDirEntry::from(entry)),
-                Err(_) => break,
-            }
-        }
-        Ok(paths)
-    }
-}
-
-impl std::fmt::Display for RyReadDir {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let path = self.path.to_string_lossy();
-        write!(f, "ReadDir({})", PyStrRepr::new(&path))
-    }
-}
+pub use read_dir::RyReadDir;
 
 pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RyFileReadStream>()?;
@@ -377,30 +24,32 @@ pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RyDirEntry>()?;
     m.add_class::<RyReadDir>()?;
     m.add_class::<RyMetadata>()?;
-    m.add_function(wrap_pyfunction!(canonicalize, m)?)?;
-    m.add_function(wrap_pyfunction!(copy, m)?)?;
-    m.add_function(wrap_pyfunction!(create_dir, m)?)?;
-    m.add_function(wrap_pyfunction!(create_dir_all, m)?)?;
-    m.add_function(wrap_pyfunction!(exists, m)?)?;
-    m.add_function(wrap_pyfunction!(hard_link, m)?)?;
-    m.add_function(wrap_pyfunction!(metadata, m)?)?;
-    m.add_function(wrap_pyfunction!(read, m)?)?;
-    m.add_function(wrap_pyfunction!(read_bytes, m)?)?;
-    m.add_function(wrap_pyfunction!(read_dir, m)?)?;
-    m.add_function(wrap_pyfunction!(read_link, m)?)?;
-    m.add_function(wrap_pyfunction!(read_str, m)?)?;
-    m.add_function(wrap_pyfunction!(read_stream, m)?)?;
-    m.add_function(wrap_pyfunction!(read_text, m)?)?;
-    m.add_function(wrap_pyfunction!(read_to_string, m)?)?;
-    m.add_function(wrap_pyfunction!(remove_dir, m)?)?;
-    m.add_function(wrap_pyfunction!(remove_dir_all, m)?)?;
-    m.add_function(wrap_pyfunction!(remove_file, m)?)?;
-    m.add_function(wrap_pyfunction!(rename, m)?)?;
-    m.add_function(wrap_pyfunction!(set_permissions, m)?)?;
-    m.add_function(wrap_pyfunction!(soft_link, m)?)?;
-    m.add_function(wrap_pyfunction!(symlink_metadata, m)?)?;
-    m.add_function(wrap_pyfunction!(write, m)?)?;
-    m.add_function(wrap_pyfunction!(write_bytes, m)?)?;
-    m.add_function(wrap_pyfunction!(write_text, m)?)?;
+    m.add_class::<RyPermissions>()?;
+    m.add_function(wrap_pyfunction!(functions::canonicalize, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::copy, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::create_dir, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::create_dir_all, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::exists, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::hard_link, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::metadata, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read_dir, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read_link, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read_str, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read_stream, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read_text, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::read_to_string, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::remove_dir, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::remove_dir_all, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::remove_file, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::rename, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::set_permissions, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::soft_link, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::symlink_metadata, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::write, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::write_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::write_str, m)?)?;
+    m.add_function(wrap_pyfunction!(functions::write_text, m)?)?;
     Ok(())
 }

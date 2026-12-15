@@ -1,6 +1,6 @@
 #![doc = include_str!("../README.md")]
 
-mod metadata;
+mod from;
 mod ry_walkdir_entry;
 mod ry_walkdir_iter;
 
@@ -56,7 +56,7 @@ impl WalkDirOptions {
             wd = wd.max_depth(max_depth);
         }
         if self.sort_by_file_name {
-            wd = wd.sort_by(|a, b| a.file_name().cmp(b.file_name()));
+            wd = wd.sort_by_file_name();
         }
         wd
     }

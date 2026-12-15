@@ -1,4 +1,5 @@
 import typing as t
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +20,7 @@ import ry
         ("symlink", "symlink"),
         ("link", "symlink"),
         ("s", "symlink"),
+        ("l", "symlink"),
         # unix
         ("block-device", "block-device"),
         ("char-device", "char-device"),
@@ -39,7 +41,7 @@ def test_file_type(
     assert str(ob) == expected
     assert ob.is_dir == (expected == "dir")
     assert ob.is_file == (expected == "file")
-    assert ob.is_symlink == (expected == "symlink")
+    assert ob.is_symlink == (expected in ("symlink", "symlink-dir", "symlink-file"))
     assert ob.is_block_device == (expected == "block-device")
     assert ob.is_char_device == (expected == "char-device")
     assert ob.is_fifo == (expected == "fifo")
@@ -53,3 +55,22 @@ def test_file_type(
 def test_file_type_invalid() -> None:
     with pytest.raises(ValueError, match="invalid file type string: invalid"):
         ry.FileType("invalid")  # type: ignore[arg-type]  # ty:ignore[invalid-argument-type]
+
+
+def test_file_type_eq_by_kind() -> None:
+    assert ry.FileType("d") == ry.FileType("dir") == ry.FileType("directory")
+    assert ry.FileType("file") != ry.FileType("dir")
+    assert ry.FileType("symlink-dir") != ry.FileType("symlink")
+
+
+def test_file_type_from_fs_matches_constructed(tmp_path: Path) -> None:
+    f = tmp_path / "f.txt"
+    f.write_text("hi")
+    (tmp_path / "d").mkdir()
+    assert ry.metadata(f).file_type == ry.FileType("file")
+    assert ry.metadata(tmp_path / "d").file_type == ry.FileType("dir")
+
+
+def test_file_type_hashable() -> None:
+    assert hash(ry.FileType("d")) == hash(ry.FileType("dir"))
+    assert len({ry.FileType("f"), ry.FileType("file"), ry.FileType("dir")}) == 2

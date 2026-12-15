@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 use ryo3_core::PyIoResultExt;
 use ryo3_core::macros::py_type_err;
 
-use crate::metadata::{WalkDirFileType, WalkDirMetadata};
+use crate::from::{WalkDirFileType, WalkDirMetadata};
 
 #[pyclass(name = "WalkDirEntry", frozen, immutable_type, eq, ord)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
@@ -113,7 +113,6 @@ impl RyWalkDirEntry {
 }
 
 impl RyWalkDirEntry {
-    // walkdir metadata w/ the entry path on the python error
     fn walkdir_metadata(&self) -> PyResult<walkdir::Metadata> {
         self.0
             .metadata()

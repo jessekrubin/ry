@@ -44,6 +44,7 @@ _RY_TYPES: list[type] = [
     ry.Lz4BlockDecompressor,
     ry.Lz4FrameCompressor,
     ry.Metadata,
+    ry.Permissions,
     ry.Offset,
     ry.OffsetRound,
     ry.Proxy,
