@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod metadata;
 mod ry_walkdir_entry;
 mod ry_walkdir_iter;
 

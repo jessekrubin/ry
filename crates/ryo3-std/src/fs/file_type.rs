@@ -98,7 +98,7 @@ impl FileTypeMethods for FileTypeInner {
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-enum FileTypeKind {
+pub enum FileTypeKind {
     Dir = 0,
     File = 1,
     Symlink = 2,
@@ -171,11 +171,22 @@ impl RyFileType {
     pub fn new(ft: std::fs::FileType) -> Self {
         Self::from(ft)
     }
+
+    #[must_use]
+    pub fn kind(self) -> FileTypeKind {
+        self.0.kind()
+    }
 }
 
 impl From<std::fs::FileType> for RyFileType {
     fn from(ft: std::fs::FileType) -> Self {
         Self(FileTypeInner::Std(ft))
+    }
+}
+
+impl From<FileTypeKind> for RyFileType {
+    fn from(kind: FileTypeKind) -> Self {
+        Self(FileTypeInner::Faux(kind))
     }
 }
 

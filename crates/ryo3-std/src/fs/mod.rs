@@ -1,18 +1,19 @@
 mod buffered_file;
 mod file_read_stream;
 mod file_type;
+mod fs_metadata;
 use std::convert::Into;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::SystemTime;
 
 pub use buffered_file::{BUF_SIZE, BufferedFile};
 pub use file_read_stream::FileReadStreamOptions;
-pub use file_type::RyFileType;
+pub use file_type::{FileTypeKind, RyFileType};
+pub use fs_metadata::{FsMetadata, RyMetadata, RyPermissions};
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict};
+use pyo3::types::PyBytes;
 use ryo3_bytes::RyBytes;
 use ryo3_core::PyIoResultExt;
 use ryo3_core::repr::PyStrRepr;
@@ -20,179 +21,6 @@ use ryo3_core::types::{PathLike, PyUtf8Bytes};
 use ryo3_macro_rules::py_type_err;
 
 use crate::fs::file_read_stream::RyFileReadStream;
-
-#[pyclass(name = "Metadata", frozen, immutable_type)]
-#[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
-#[derive(Clone)]
-pub struct RyMetadata(std::fs::Metadata);
-
-impl From<std::fs::Metadata> for RyMetadata {
-    #[inline]
-    fn from(m: std::fs::Metadata) -> Self {
-        Self::new(m)
-    }
-}
-
-impl RyMetadata {
-    #[inline]
-    #[must_use]
-    pub fn new(m: std::fs::Metadata) -> Self {
-        Self(m)
-    }
-
-    #[inline]
-    #[must_use]
-    pub fn inner(&self) -> &std::fs::Metadata {
-        &self.0
-    }
-
-    #[inline]
-    #[must_use]
-    pub fn into_inner(self) -> std::fs::Metadata {
-        self.0
-    }
-}
-
-#[pymethods]
-impl RyMetadata {
-    fn __repr__(&self) -> String {
-        format!(
-            "Metadata<is_dir={}, is_file={}, is_symlink={}, len={}, readonly={}>",
-            self.0.is_dir(),
-            self.0.is_file(),
-            self.0.file_type().is_symlink(),
-            self.0.len(),
-            self.0.permissions().readonly(),
-        )
-    }
-
-    fn to_py<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let metadata_dict = PyDict::new(py);
-        metadata_dict.set_item(pyo3::intern!(py, "is_dir"), self.is_dir())?;
-        metadata_dict.set_item(pyo3::intern!(py, "is_file"), self.is_file())?;
-        metadata_dict.set_item(pyo3::intern!(py, "is_symlink"), self.is_symlink())?;
-        metadata_dict.set_item(pyo3::intern!(py, "len"), self.len())?;
-        metadata_dict.set_item(pyo3::intern!(py, "readonly"), self.readonly())?;
-        metadata_dict.set_item(pyo3::intern!(py, "file_type"), self.file_type().to_py(py))?;
-        metadata_dict.set_item(pyo3::intern!(py, "accessed"), self.accessed()?)?;
-        if let Ok(created) = self.created() {
-            metadata_dict.set_item(pyo3::intern!(py, "created"), created)?;
-        }
-        metadata_dict.set_item(pyo3::intern!(py, "modified"), self.modified()?)?;
-        Ok(metadata_dict)
-    }
-
-    #[getter]
-    fn accessed(&self) -> PyResult<SystemTime> {
-        let accessed = self.0.accessed()?;
-        Ok(accessed)
-    }
-
-    #[getter]
-    fn created(&self) -> PyResult<SystemTime> {
-        let created = self.0.created()?;
-        Ok(created)
-    }
-
-    #[getter]
-    #[must_use]
-    fn file_type(&self) -> RyFileType {
-        RyFileType::from(self.0.file_type())
-    }
-
-    #[getter]
-    #[must_use]
-    fn is_dir(&self) -> bool {
-        self.0.is_dir()
-    }
-
-    #[getter]
-    #[must_use]
-    fn is_file(&self) -> bool {
-        self.0.is_file()
-    }
-
-    #[getter]
-    #[must_use]
-    fn is_symlink(&self) -> bool {
-        self.0.file_type().is_symlink()
-    }
-
-    #[getter]
-    #[must_use]
-    fn len(&self) -> u64 {
-        self.0.len()
-    }
-
-    #[getter]
-    #[must_use]
-    fn is_empty(&self) -> bool {
-        self.0.len() == 0
-    }
-
-    #[getter]
-    fn modified(&self) -> PyResult<SystemTime> {
-        let modified = self.0.modified()?;
-        Ok(modified)
-    }
-
-    #[getter]
-    #[must_use]
-    fn readonly(&self) -> bool {
-        self.0.permissions().readonly()
-    }
-
-    #[getter]
-    fn permissions(&self) -> RyPermissions {
-        let permissions = self.0.permissions();
-        RyPermissions::from(permissions)
-    }
-}
-
-#[pyclass(name = "Permissions", frozen, immutable_type, eq)]
-#[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct RyPermissions(std::fs::Permissions);
-
-impl From<std::fs::Permissions> for RyPermissions {
-    fn from(p: std::fs::Permissions) -> Self {
-        Self(p)
-    }
-}
-
-impl RyPermissions {
-    #[must_use]
-    pub fn new(p: std::fs::Permissions) -> Self {
-        Self(p)
-    }
-
-    #[must_use]
-    pub fn inner(&self) -> &std::fs::Permissions {
-        &self.0
-    }
-
-    #[must_use]
-    pub fn into_inner(self) -> std::fs::Permissions {
-        self.0
-    }
-}
-
-#[pymethods]
-impl RyPermissions {
-    #[getter]
-    #[must_use]
-    fn readonly(&self) -> bool {
-        self.0.readonly()
-    }
-
-    fn __repr__(&self) -> &str {
-        if self.readonly() {
-            "Permissions<readonly=True>"
-        } else {
-            "Permissions<readonly=False>"
-        }
-    }
-}
 
 #[pyclass(name = "DirEntry", frozen, immutable_type)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
@@ -426,7 +254,7 @@ pub fn hard_link(py: Python<'_>, original: PathBuf, link: PathBuf) -> PyResult<(
 
 #[pyfunction]
 pub fn set_permissions(py: Python<'_>, path: PathBuf, perm: &RyPermissions) -> PyResult<()> {
-    py.detach(|| std::fs::set_permissions(&path, perm.0.clone()))
+    py.detach(|| std::fs::set_permissions(&path, perm.to_std_for(&path)?))
         .map_py_io_err_with_path(path)
 }
 
