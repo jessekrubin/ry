@@ -94,10 +94,6 @@ def test_walk_dir_dirpath_string_files_only(tmp_path: Path) -> None:
     assert walkdir_paths_set == expected
 
 
-if __name__ == "__main__":
-    mk_dir_tree(Path("../../crates/_ryo3-dev/src"))
-
-
 def test_walkdir_entry_metadata_matches_std(tmp_path: Path) -> None:
     mk_dir_tree(tmp_path)
     entries = ry.walkdir(tmp_path).collect()
@@ -119,4 +115,12 @@ def test_walkdir_entry_metadata_matches_std(tmp_path: Path) -> None:
         if sys.platform != "win32":
             assert wd_md.len == std_md.len == entry.len
             assert wd_md.modified == std_md.modified
-            assert wd_md.to_py() == std_md.to_py()
+            wd_d, std_d = wd_md.to_py(), std_md.to_py()
+            # musl ~ std doesnt return `create` while walkdir does???
+            if "created" not in std_d:
+                wd_d.pop("created", None)
+            assert wd_d == std_d
+
+
+if __name__ == "__main__":
+    mk_dir_tree(Path("../../crates/_ryo3-dev/src"))
