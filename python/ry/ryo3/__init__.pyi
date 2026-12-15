@@ -211,6 +211,7 @@ from ry.ryo3._std import IpAddr as IpAddr
 from ry.ryo3._std import Ipv4Addr as Ipv4Addr
 from ry.ryo3._std import Ipv6Addr as Ipv6Addr
 from ry.ryo3._std import Metadata as Metadata
+from ry.ryo3._std import Permissions as Permissions
 from ry.ryo3._std import ReadDir as ReadDir
 from ry.ryo3._std import SocketAddr as SocketAddr
 from ry.ryo3._std import SocketAddrV4 as SocketAddrV4
@@ -239,12 +240,12 @@ from ry.ryo3._std import remove_dir as remove_dir
 from ry.ryo3._std import remove_dir_all as remove_dir_all
 from ry.ryo3._std import remove_file as remove_file
 from ry.ryo3._std import rename as rename
-from ry.ryo3._std import set_permissions as set_permissions
 from ry.ryo3._std import sleep as sleep
 from ry.ryo3._std import soft_link as soft_link
 from ry.ryo3._std import symlink_metadata as symlink_metadata
 from ry.ryo3._std import write as write
 from ry.ryo3._std import write_bytes as write_bytes
+from ry.ryo3._std import write_str as write_str
 from ry.ryo3._std import write_text as write_text
 from ry.ryo3._tokio import AsyncDirEntry as AsyncDirEntry
 from ry.ryo3._tokio import AsyncFile as AsyncFile
@@ -262,6 +263,7 @@ from ry.ryo3._tokio import metadata_async as metadata_async
 from ry.ryo3._tokio import read_async as read_async
 from ry.ryo3._tokio import read_dir_async as read_dir_async
 from ry.ryo3._tokio import read_link_async as read_link_async
+from ry.ryo3._tokio import read_str_async as read_str_async
 from ry.ryo3._tokio import read_stream_async as read_stream_async
 from ry.ryo3._tokio import read_to_string_async as read_to_string_async
 from ry.ryo3._tokio import remove_dir_all_async as remove_dir_all_async
@@ -270,6 +272,7 @@ from ry.ryo3._tokio import remove_file_async as remove_file_async
 from ry.ryo3._tokio import rename_async as rename_async
 from ry.ryo3._tokio import sleep_async as sleep_async
 from ry.ryo3._tokio import write_async as write_async
+from ry.ryo3._tokio import write_str_async as write_str_async
 from ry.ryo3._tokio import write_string_async as write_string_async
 from ry.ryo3._tokio_websockets import WebSocket as WebSocket
 from ry.ryo3._tokio_websockets import WsMessage as WsMessage

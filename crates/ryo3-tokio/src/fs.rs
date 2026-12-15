@@ -8,7 +8,7 @@ use pyo3::pybacked::PyBackedStr;
 use pyo3::types::PyDict;
 use ryo3_bytes::RyBytes;
 use ryo3_core::PyIoResultExt;
-use ryo3_core::types::PyOpenMode;
+use ryo3_core::types::{PyOpenMode, PyUtf8Bytes};
 use ryo3_macro_rules::py_not_implemented_err;
 use ryo3_std::fs::RyMetadata;
 use ryo3_tokio_rt::{RyCoroutine, blocking_coro, tokio_coro};
@@ -97,9 +97,21 @@ pub fn read_link_async(py: Python<'_>, path: PathBuf) -> PyResult<Bound<'_, RyCo
 }
 
 #[pyfunction]
+#[pyo3(warn(
+    message = "`ry.read_to_string_async` is deprecated; use `ry.read_str_async` instead [removal: v0.0.118]",
+    category = pyo3::exceptions::PyDeprecationWarning
+))]
 pub fn read_to_string_async(py: Python<'_>, path: PathBuf) -> PyResult<Bound<'_, RyCoroutine>> {
-    blocking_coro(py, "read_to_string_async", move || {
-        fs::read_to_string(&path).map_py_io_err_with_path(&path)
+    read_str_async(py, path)
+}
+
+// invalid utf8 -> `UnicodeDecodeError`
+#[pyfunction]
+pub fn read_str_async(py: Python<'_>, path: PathBuf) -> PyResult<Bound<'_, RyCoroutine>> {
+    blocking_coro(py, "read_str_async", move || {
+        fs::read(&path)
+            .map(PyUtf8Bytes::from)
+            .map_py_io_err_with_path(&path)
     })
 }
 
@@ -155,12 +167,25 @@ pub fn write_async(
 }
 
 #[pyfunction]
+#[pyo3(warn(
+    message = "`ry.write_string_async` is deprecated; use `ry.write_str_async` instead [removal: v0.0.118]",
+    category = pyo3::exceptions::PyDeprecationWarning
+))]
 pub fn write_string_async(
     py: Python<'_>,
     path: PathBuf,
     s: PyBackedStr,
 ) -> PyResult<Bound<'_, RyCoroutine>> {
-    blocking_coro(py, "write_string_async", move || {
+    write_str_async(py, path, s)
+}
+
+#[pyfunction]
+pub fn write_str_async(
+    py: Python<'_>,
+    path: PathBuf,
+    s: PyBackedStr,
+) -> PyResult<Bound<'_, RyCoroutine>> {
+    blocking_coro(py, "write_str_async", move || {
         fs::write(&path, &*s).map_py_io_err_with_path(&path)?;
         Ok(s.len())
     })
@@ -219,12 +244,14 @@ pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(read_dir_async, m)?)?;
     m.add_function(wrap_pyfunction!(read_link_async, m)?)?;
     m.add_function(wrap_pyfunction!(read_stream_async, m)?)?;
+    m.add_function(wrap_pyfunction!(read_str_async, m)?)?;
     m.add_function(wrap_pyfunction!(read_to_string_async, m)?)?;
     m.add_function(wrap_pyfunction!(remove_dir_all_async, m)?)?;
     m.add_function(wrap_pyfunction!(remove_dir_async, m)?)?;
     m.add_function(wrap_pyfunction!(remove_file_async, m)?)?;
     m.add_function(wrap_pyfunction!(rename_async, m)?)?;
     m.add_function(wrap_pyfunction!(write_async, m)?)?;
+    m.add_function(wrap_pyfunction!(write_str_async, m)?)?;
     m.add_function(wrap_pyfunction!(write_string_async, m)?)?;
     Ok(())
 }

@@ -23,20 +23,20 @@ _TOKIO_FS_AIO_FNS: tuple[t.Callable[..., t.Any], ...] = (
     ry.read_async,
     ry.read_dir_async,
     ry.read_link_async,
-    ry.read_to_string_async,
+    ry.read_str_async,
     ry.remove_dir_all_async,
     ry.remove_dir_async,
     ry.remove_file_async,
     ry.rename_async,
     ry.write_async,
-    ry.write_string_async,
+    ry.write_str_async,
 )
 
 
 def _build_fn_args(fn: t.Callable[..., t.Any], tmp_path: Path) -> tuple[t.Any, ...]:
     if fn is ry.write_async:
         return (tmp_path / "w", b"x")
-    if fn is ry.write_string_async:
+    if fn is ry.write_str_async:
         return (tmp_path / "w", "x")
     if fn in (ry.copy_async, ry.hard_link_async, ry.rename_async):
         return (tmp_path / "a", tmp_path / "b")
@@ -56,7 +56,7 @@ def test_is_coroutine(fn: t.Any, tmp_path: Path) -> None:
     "fn",
     [
         ry.write_async,
-        ry.write_string_async,
+        ry.write_str_async,
         ry.create_dir_async,
         ry.create_dir_all_async,
     ],
@@ -74,10 +74,10 @@ async def test_roundtrip(tmp_path: Path) -> None:
     a = tmp_path / "a.txt"
     assert await ry.write_async(a, b"hello") == 5
     assert await ry.read_async(a) == b"hello"
-    assert await ry.read_to_string_async(a) == "hello"
+    assert await ry.read_str_async(a) == "hello"
     assert await ry.exists_async(a) is True
     assert await ry.exists_async(tmp_path / "nope") is False
-    assert await ry.write_string_async(tmp_path / "s.txt", "héllo") == len(
+    assert await ry.write_str_async(tmp_path / "s.txt", "héllo") == len(
         "héllo".encode()
     )
     assert (tmp_path / "s.txt").read_text(encoding="utf-8") == "héllo"
@@ -140,7 +140,7 @@ async def test_errors_have_filenames(tmp_path: Path) -> None:
         await ry.metadata_async(nope)
     assert e.value.filename == str(nope)
     with pytest.raises(FileNotFoundError) as e:
-        await ry.read_to_string_async(nope)
+        await ry.read_str_async(nope)
     assert e.value.filename == str(nope)
     for fn in (ry.copy_async, ry.rename_async):
         with pytest.raises(FileNotFoundError) as e:
@@ -154,6 +154,14 @@ async def test_gather(tmp_path: Path) -> None:
         *(ry.write_async(tmp_path / f"{i}.txt", str(i).encode()) for i in range(50))
     )
     got = await asyncio.gather(
-        *(ry.read_to_string_async(tmp_path / f"{i}.txt") for i in range(50))
+        *(ry.read_str_async(tmp_path / f"{i}.txt") for i in range(50))
     )
     assert got == [str(i) for i in range(50)]
+
+
+@pytest.mark.anyio
+async def test_read_str_async_invalid_utf8(tmp_path: Path) -> None:
+    p = tmp_path / "bad.txt"
+    p.write_bytes(b"\x80")
+    with pytest.raises(UnicodeDecodeError):
+        await ry.read_str_async(p)

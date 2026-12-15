@@ -6,6 +6,8 @@ use pyo3::prelude::*;
 use ryo3_core::PyIoResultExt;
 use ryo3_core::macros::py_type_err;
 
+use crate::from::{WalkDirFileType, WalkDirMetadata};
+
 #[pyclass(name = "WalkDirEntry", frozen, immutable_type, eq, ord)]
 #[cfg_attr(feature = "ry", pyo3(module = "ry.ryo3"))]
 #[derive(Clone, Debug)]
@@ -81,21 +83,12 @@ impl RyWalkDirEntry {
     }
 
     fn metadata(&self) -> PyResult<ryo3_std::fs::RyMetadata> {
-        // TODO: investigate if there is a nicer way to do this chain
-        // which is aimed at providing the pathbuf to the usr facing pyerr
-        self.0
-            .metadata()
-            .map_err(|e| {
-                let msg = e.to_string();
-                e.into_io_error().unwrap_or_else(|| io::Error::other(msg))
-            })
-            .map_py_io_err_with_path(self.0.path())
-            .map(Into::into)
+        self.walkdir_metadata().map(|m| WalkDirMetadata(m).into())
     }
 
     #[getter]
     fn file_type(&self) -> ryo3_std::fs::RyFileType {
-        self.0.file_type().into()
+        WalkDirFileType(self.0.file_type()).into()
     }
 
     #[getter]
@@ -115,7 +108,19 @@ impl RyWalkDirEntry {
 
     #[getter]
     fn len(&self) -> PyResult<u64> {
-        self.metadata().map(|m| m.inner().len())
+        self.walkdir_metadata().map(|m| m.len())
+    }
+}
+
+impl RyWalkDirEntry {
+    fn walkdir_metadata(&self) -> PyResult<walkdir::Metadata> {
+        self.0
+            .metadata()
+            .map_err(|e| {
+                let msg = e.to_string();
+                e.into_io_error().unwrap_or_else(|| io::Error::other(msg))
+            })
+            .map_py_io_err_with_path(self.0.path())
     }
 }
 

@@ -150,6 +150,7 @@ strict = true
 # plugins = [ "pydantic.mypy" ]
 overrides = [
   { module = "tests.*", ignore_missing_imports = true, check_untyped_defs = true },
+  { module = [ "ry", "ry.ryo3" ], disable_error_code = [ "deprecated" ] },
 ]
 
 [tool.pyrefly]
@@ -177,6 +178,9 @@ analysis.replace-imports-with-any = [ "numpy.**", "xxhash.**" ]
 # Multiple directories (priority order)
 environment.root = [ ".", "./python", "./scripts" ]
 src.exclude-scripts = true
+overrides = [
+  { include = [ "python/ry/__init__.py", "python/ry/ryo3/__init__.pyi" ], rules = { deprecated = "ignore" } },
+]
 
 [tool.rumdl]
 disable = [ "MD033" ]

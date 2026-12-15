@@ -14,7 +14,7 @@ def test_read_string(tmp_path: Path) -> None:
     p = tmp_path / "test.txt"
     p.write_text("hello")
     ry.cd(tmp_path)
-    assert ry.read_text("test.txt") == "hello"
+    assert ry.read_str("test.txt") == "hello"
 
 
 def test_read_string_invalid_utf8(tmp_path: Path) -> None:
@@ -34,7 +34,7 @@ def test_read_string_invalid_utf8(tmp_path: Path) -> None:
         f.read()
 
     with pytest.raises(UnicodeDecodeError):
-        ry.read_text("test.txt")
+        ry.read_str("test.txt")
 
 
 def test_read_bytes(tmp_path: Path) -> None:
@@ -75,7 +75,7 @@ def test_read_file_missing(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         ry.read_bytes(str(p))
     with pytest.raises(FileNotFoundError):
-        ry.read_text(str(p))
+        ry.read_str(str(p))
 
 
 def test_read_file_missing_pathlike(tmp_path: Path) -> None:
@@ -84,4 +84,20 @@ def test_read_file_missing_pathlike(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         ry.read_bytes(p)
     with pytest.raises(FileNotFoundError):
-        ry.read_text(p)
+        ry.read_str(p)
+
+
+def test_write_str(tmp_path: Path) -> None:
+    p = tmp_path / "test.txt"
+    assert ry.write_str(p, "hello") == 5
+    assert ry.read_str(p) == "hello"
+
+
+def test_permissions_not_creatable(tmp_path: Path) -> None:
+    p = tmp_path / "test.txt"
+    p.write_text("hello")
+    perms = ry.metadata(p).permissions
+    assert isinstance(perms, ry.Permissions)
+    assert perms == ry.metadata(p).permissions
+    with pytest.raises(TypeError):
+        ry.Permissions()
