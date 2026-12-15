@@ -7,10 +7,30 @@
 
 ---
 
-## v0.0.116 [unreleased]
+## v0.0.116 [2026-12-15]
 
 - `ryo3-walkdir`
-  - update to version 3
+  - update to version 3 (safe against files being renamed/swapped mid-walk)
+  - `max_open` now defaults to unlimited
+  - `WalkDirEntry.metadata()` returns `ry.Metadata`
+- `ryo3-std`
+  - **REMOVED:** `ry.set_permissions` (no deprecation ~ it was useless and could
+    not round-trip windows permissions)
+  - **DEPRECATED:** `read_text` and `read_to_string` -> use `read_str`;
+    `write_text` -> use `write_str` [removal: v0.0.118]
+  - **CHANGED:** `read_str` raises `UnicodeDecodeError` on invalid utf8
+  - `ry.write_str` are now exported
+  - `FileType`
+    - hashable
+    - accepts `"l"` as a symlink alias
+    - windows symlinks are always `symlink-dir`/`symlink-file`
+    - `is_symlink` is true for `symlink`, `symlink-dir` and `symlink-file`
+  - FIX: `Metadata.to_py()` and `file_type` stub type
+- `ryo3-tokio`
+  - added `read_str_async` and `write_str_async`
+  - **DEPRECATED:** `read_to_string_async` -> use `read_str_async`;
+    `write_string_async` -> use `write_str_async` [removal: v0.0.118]
+  - **CHANGED:** `read_str_async` raises `UnicodeDecodeError` on invalid utf8
 
 ---
 

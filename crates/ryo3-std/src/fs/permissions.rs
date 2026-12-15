@@ -1,6 +1,3 @@
-use std::io;
-use std::path::Path;
-
 use pyo3::prelude::*;
 
 #[pyclass(name = "Permissions", frozen, immutable_type, eq)]
@@ -35,17 +32,6 @@ impl RyPermissions {
     #[must_use]
     pub fn from_readonly(readonly: bool) -> Self {
         Self(PermissionsInner::Faux { readonly })
-    }
-
-    pub(crate) fn to_std_for(&self, path: &Path) -> io::Result<std::fs::Permissions> {
-        match &self.0 {
-            PermissionsInner::Std(p) => Ok(p.clone()),
-            PermissionsInner::Faux { readonly } => {
-                let mut p = std::fs::metadata(path)?.permissions();
-                p.set_readonly(*readonly);
-                Ok(p)
-            }
-        }
     }
 }
 

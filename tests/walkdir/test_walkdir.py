@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import ry
@@ -110,8 +111,12 @@ def test_walkdir_entry_metadata_matches_std(tmp_path: Path) -> None:
         assert wd_md.is_dir == std_md.is_dir
         assert wd_md.is_file == std_md.is_file
         assert wd_md.is_symlink == std_md.is_symlink
-        assert wd_md.len == std_md.len == entry.len
-        assert wd_md.modified == std_md.modified
+        if wd_md.is_file:
+            assert wd_md.len == std_md.len == entry.len
         assert wd_md.readonly == std_md.readonly
         assert wd_md.permissions == std_md.permissions
-        assert wd_md.to_py() == std_md.to_py()
+        # windows: walkdir uses the dir listing's metadata (dir times/len can differ)
+        if sys.platform != "win32":
+            assert wd_md.len == std_md.len == entry.len
+            assert wd_md.modified == std_md.modified
+            assert wd_md.to_py() == std_md.to_py()

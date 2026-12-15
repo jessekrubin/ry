@@ -1,3 +1,5 @@
+import os
+import sys
 import typing as t
 from pathlib import Path
 
@@ -74,3 +76,26 @@ def test_file_type_from_fs_matches_constructed(tmp_path: Path) -> None:
 def test_file_type_hashable() -> None:
     assert hash(ry.FileType("d")) == hash(ry.FileType("dir"))
     assert len({ry.FileType("f"), ry.FileType("file"), ry.FileType("dir")}) == 2
+
+
+def test_symlink_file_types(tmp_path: Path) -> None:
+    d = tmp_path / "d"
+    d.mkdir()
+    f = tmp_path / "f.txt"
+    f.write_text("x")
+    try:
+        os.symlink(d, tmp_path / "ld", target_is_directory=True)
+        os.symlink(f, tmp_path / "lf")
+    except OSError:
+        pytest.skip("can't create symlinks")
+    ld = ry.symlink_metadata(tmp_path / "ld").file_type
+    lf = ry.symlink_metadata(tmp_path / "lf").file_type
+    if sys.platform == "win32":
+        assert (str(ld), str(lf)) == ("symlink-dir", "symlink-file")
+    else:
+        assert (str(ld), str(lf)) == ("symlink", "symlink")
+    assert ld.is_symlink
+    assert lf.is_symlink
+    assert not ld.is_dir
+    assert not lf.is_file
+    assert ry.symlink_metadata(tmp_path / "ld").is_symlink

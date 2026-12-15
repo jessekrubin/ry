@@ -9,7 +9,7 @@ use ryo3_core::types::{PathLike, PyUtf8Bytes};
 use ryo3_macro_rules::py_type_err;
 
 use crate::fs::file_read_stream::RyFileReadStream;
-use crate::fs::{RyMetadata, RyPermissions, RyReadDir};
+use crate::fs::{RyMetadata, RyReadDir};
 
 #[pyfunction]
 #[pyo3(
@@ -50,11 +50,12 @@ pub(crate) fn read_bytes(py: Python<'_>, path: PathLike) -> PyResult<Py<PyAny>> 
 }
 
 #[pyfunction]
+#[pyo3(warn(
+    message = "`ry.read_text` is deprecated; use `ry.read_str` instead [removal: v0.0.118]",
+    category = pyo3::exceptions::PyDeprecationWarning
+))]
 pub(crate) fn read_text(py: Python<'_>, path: PathLike) -> PyResult<PyUtf8Bytes> {
-    let fbytes = py
-        .detach(|| std::fs::read(&path))
-        .map_py_io_err_with_path(path)?;
-    Ok(fbytes.into())
+    read_str(py, path)
 }
 
 fn write_impl<P: AsRef<Path>, C: AsRef<[u8]>>(fspath: P, b: C) -> PyResult<usize> {
@@ -68,14 +69,21 @@ pub(crate) fn read_link(path: PathBuf) -> PyResult<PathBuf> {
 }
 
 #[pyfunction]
-pub(crate) fn read_to_string(py: Python<'_>, path: PathBuf) -> PyResult<String> {
-    py.detach(|| std::fs::read_to_string(&path))
-        .map_py_io_err_with_path(path)
+#[pyo3(warn(
+    message = "`ry.read_to_string` is deprecated; use `ry.read_str` instead [removal: v0.0.118]",
+    category = pyo3::exceptions::PyDeprecationWarning
+))]
+pub(crate) fn read_to_string(py: Python<'_>, path: PathLike) -> PyResult<PyUtf8Bytes> {
+    read_str(py, path)
 }
 
+// invalid utf8 -> `UnicodeDecodeError`
 #[pyfunction]
-pub(crate) fn read_str(py: Python<'_>, path: PathBuf) -> PyResult<String> {
-    read_to_string(py, path)
+pub(crate) fn read_str(py: Python<'_>, path: PathLike) -> PyResult<PyUtf8Bytes> {
+    let fbytes = py
+        .detach(|| std::fs::read(&path))
+        .map_py_io_err_with_path(path)?;
+    Ok(fbytes.into())
 }
 
 #[pyfunction]
@@ -99,16 +107,20 @@ pub(crate) fn write_bytes(py: Python<'_>, path: PathBuf, buf: ReadableBuffer) ->
 }
 
 #[pyfunction]
+#[pyo3(warn(
+    message = "`ry.write_text` is deprecated; use `ry.write_str` instead [removal: v0.0.118]",
+    category = pyo3::exceptions::PyDeprecationWarning
+))]
 pub(crate) fn write_text(py: Python<'_>, path: PathBuf, s: &str) -> PyResult<usize> {
-    let str_bytes = s.as_bytes();
-    py.detach(|| std::fs::write(&path, str_bytes))
-        .map_py_io_err_with_path(path)?;
-    Ok(str_bytes.len())
+    write_str(py, path, s)
 }
 
 #[pyfunction]
 pub(crate) fn write_str(py: Python<'_>, path: PathBuf, s: &str) -> PyResult<usize> {
-    write_text(py, path, s)
+    let str_bytes = s.as_bytes();
+    py.detach(|| std::fs::write(&path, str_bytes))
+        .map_py_io_err_with_path(path)?;
+    Ok(str_bytes.len())
 }
 
 #[pyfunction]
@@ -192,12 +204,6 @@ pub(crate) fn exists(path: PathBuf) -> PyResult<bool> {
 pub(crate) fn hard_link(py: Python<'_>, original: PathBuf, link: PathBuf) -> PyResult<()> {
     py.detach(|| std::fs::hard_link(&original, &link))
         .map_py_io_err_with_src_dst(original, link)
-}
-
-#[pyfunction]
-pub(crate) fn set_permissions(py: Python<'_>, path: PathBuf, perm: &RyPermissions) -> PyResult<()> {
-    py.detach(|| std::fs::set_permissions(&path, perm.to_std_for(&path)?))
-        .map_py_io_err_with_path(path)
 }
 
 #[pyfunction]

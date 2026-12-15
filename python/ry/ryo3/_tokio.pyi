@@ -1,6 +1,7 @@
 """ryo3-tokio ~ types"""
 
 import pathlib
+import sys
 import typing as t
 from collections.abc import Generator
 from types import TracebackType
@@ -9,6 +10,11 @@ from ry import Bytes
 from ry._types import Buffer, FsPathLike, OpenBinaryMode
 from ry.protocols import RyAsyncIterator
 from ry.ryo3._std import FileType, Metadata
+
+if sys.version_info >= (3, 13):
+    from warnings import deprecated
+else:
+    from typing_extensions import deprecated
 
 # =============================================================================
 # FS
@@ -24,9 +30,17 @@ async def remove_dir_async(path: FsPathLike) -> None: ...
 async def remove_dir_all_async(path: FsPathLike) -> None: ...
 async def remove_file_async(path: FsPathLike) -> None: ...
 async def read_link_async(path: FsPathLike) -> FsPathLike: ...
+async def read_str_async(path: FsPathLike) -> str: ...
+@deprecated(
+    "`ry.read_to_string_async` is deprecated; use `ry.read_str_async` instead [removal: v0.0.118]"
+)
 async def read_to_string_async(path: FsPathLike) -> str: ...
 async def rename_async(src: FsPathLike, dst: FsPathLike) -> None: ...
 async def write_async(path: FsPathLike, buf: Buffer) -> int: ...
+async def write_str_async(path: FsPathLike, s: str) -> int: ...
+@deprecated(
+    "`ry.write_string_async` is deprecated; use `ry.write_str_async` instead [removal: v0.0.118]"
+)
 async def write_string_async(path: FsPathLike, s: str) -> int: ...
 async def exists_async(path: FsPathLike) -> bool: ...
 

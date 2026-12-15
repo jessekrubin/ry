@@ -44,7 +44,6 @@ pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(functions::remove_dir_all, m)?)?;
     m.add_function(wrap_pyfunction!(functions::remove_file, m)?)?;
     m.add_function(wrap_pyfunction!(functions::rename, m)?)?;
-    m.add_function(wrap_pyfunction!(functions::set_permissions, m)?)?;
     m.add_function(wrap_pyfunction!(functions::soft_link, m)?)?;
     m.add_function(wrap_pyfunction!(functions::symlink_metadata, m)?)?;
     m.add_function(wrap_pyfunction!(functions::write, m)?)?;
