@@ -4,6 +4,11 @@ use super::escape;
 use super::format::JsonFormat;
 
 const RESERVE_MIN: usize = 64;
+// static checks for dep upgrades bc we need to know buf sizes dont change...
+// rust version of good olde `static_assert(thing, msg)`
+const _: () = assert!(size_of::<zmij::Buffer>() + 2 <= RESERVE_MIN);
+const _: () = assert!(<i128 as itoap::Integer>::MAX_LEN + 2 <= RESERVE_MIN);
+const _: () = assert!(<u128 as itoap::Integer>::MAX_LEN + 2 <= RESERVE_MIN);
 
 pub(crate) struct JsonWriter<F: JsonFormat> {
     buf: Vec<u8>,
@@ -113,6 +118,8 @@ impl<F: JsonFormat> JsonWriter<F> {
     /// store all `N` bytes keeping only `n` of the ones written/stored
     #[inline]
     fn raw_n<const N: usize>(&mut self, bytes: [u8; N], n: usize) {
+        // `static_assert` that `N <= RESERVE_MIN`
+        const { assert!(N <= RESERVE_MIN) };
         debug_assert!(n <= N);
         let c = self.reserve_cursor();
         // SAFETY: `N` < `RESERVE_MIN`, `n` <= `N`

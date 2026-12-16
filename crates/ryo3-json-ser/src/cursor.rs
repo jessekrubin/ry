@@ -6,6 +6,11 @@
 pub(crate) struct JsonCursor(*mut u8);
 
 impl JsonCursor {
+    #[inline(always)]
+    const unsafe fn add(self, count: usize) -> Self {
+        unsafe { Self(self.0.add(count)) }
+    }
+
     /// # Safety
     /// `ptr` must point into reserved capacity
     #[inline(always)]
@@ -24,7 +29,7 @@ impl JsonCursor {
     pub(crate) const unsafe fn push<const N: usize>(self, bytes: [u8; N]) -> Self {
         unsafe {
             self.0.cast::<[u8; N]>().write_unaligned(bytes);
-            Self(self.0.add(N))
+            self.add(N)
         }
     }
 
@@ -36,7 +41,7 @@ impl JsonCursor {
     pub(crate) const unsafe fn push_n<const N: usize>(self, bytes: [u8; N], n: usize) -> Self {
         unsafe {
             self.0.cast::<[u8; N]>().write_unaligned(bytes);
-            Self(self.0.add(n))
+            self.add(n)
         }
     }
 
@@ -44,7 +49,7 @@ impl JsonCursor {
     /// `I::MAX_LEN` bytes reserved
     #[inline(always)]
     pub(crate) unsafe fn push_int<I: itoap::Integer>(self, v: I) -> Self {
-        unsafe { Self(self.0.add(itoap::write_to_ptr(self.0, v))) }
+        unsafe { self.add(itoap::write_to_ptr(self.0, v)) }
     }
 
     /// Copies the whole zmij buffer avoiding memcpy
@@ -53,15 +58,12 @@ impl JsonCursor {
     /// `size_of::<zmij::Buffer>()` bytes reserved
     #[inline(always)]
     pub(crate) unsafe fn push_float<T: zmij::Float>(self, v: T) -> Self {
-        let mut b = zmij::Buffer::new();
-        let n = b.format_finite(v).len();
+        // this is the `orjson` zmij trick
+        // `zmij::Buffer` is a newt w/ `[MaybeUninit<u8>; 24]`
+        const { assert!(align_of::<zmij::Buffer>() == 1) };
         unsafe {
-            core::ptr::copy_nonoverlapping(
-                (&raw const b).cast::<u8>(),
-                self.0,
-                size_of::<zmij::Buffer>(),
-            );
-            Self(self.0.add(n))
+            let n = (*self.0.cast::<zmij::Buffer>()).format_finite(v).len();
+            self.add(n)
         }
     }
 }
