@@ -10,6 +10,12 @@ const _: () = assert!(size_of::<zmij::Buffer>() + 2 <= RESERVE_MIN);
 const _: () = assert!(<i128 as itoap::Integer>::MAX_LEN + 2 <= RESERVE_MIN);
 const _: () = assert!(<u128 as itoap::Integer>::MAX_LEN + 2 <= RESERVE_MIN);
 
+const NEWLIKE_INDENT_64: [u8; 64] = {
+    let mut a = [b' '; 64];
+    a[0] = b'\n';
+    a
+};
+
 pub(crate) struct JsonWriter<F: JsonFormat> {
     buf: Vec<u8>,
     fmt: F,
@@ -28,7 +34,7 @@ macro_rules! impl_write_int_key {
     ($name:ident, $int_type:ty) => {
         #[inline]
         pub(crate) fn $name(&mut self, v: $int_type) {
-            let c = self.reserve_cursor();
+            let c = self.reserve_cursor_64();
             // SAFETY: quotes + `MAX_LEN` <= `RESERVE_MIN`
             #[expect(unsafe_code)]
             unsafe {
@@ -87,9 +93,20 @@ impl<F: JsonFormat> JsonWriter<F> {
         }
     }
 
+    /// reserve `N` + `RESERVE_MIN` (keeps the slack after writing `N`) and get a cursor
+    #[inline]
+    fn reserve_cursor_n<const N: usize>(&mut self) -> JsonCursor {
+        self.buf.reserve(N + RESERVE_MIN);
+        // SAFETY: just reserved
+        #[expect(unsafe_code)]
+        unsafe {
+            JsonCursor::new(self.buf.as_mut_ptr().add(self.buf.len()))
+        }
+    }
+
     /// reserve `RESERVE_MIN` and get a cursor at the end of buf
     #[inline]
-    fn reserve_cursor(&mut self) -> JsonCursor {
+    fn reserve_cursor_64(&mut self) -> JsonCursor {
         self.buf.reserve(RESERVE_MIN);
         // SAFETY: just reserved
         #[expect(unsafe_code)]
@@ -99,7 +116,7 @@ impl<F: JsonFormat> JsonWriter<F> {
     }
 
     /// # Safety
-    /// `end` must come from `reserve_cursor` and everything before it written
+    /// `end` must come from `reserve_cursor_64`/`reserve_cursor_n` and everything before it written
     #[inline]
     #[expect(unsafe_code)]
     unsafe fn set_len_to(&mut self, end: JsonCursor) {
@@ -121,7 +138,7 @@ impl<F: JsonFormat> JsonWriter<F> {
         // `static_assert` that `N <= RESERVE_MIN`
         const { assert!(N <= RESERVE_MIN) };
         debug_assert!(n <= N);
-        let c = self.reserve_cursor();
+        let c = self.reserve_cursor_64();
         // SAFETY: `N` < `RESERVE_MIN`, `n` <= `N`
         #[expect(unsafe_code)]
         unsafe {
@@ -131,7 +148,7 @@ impl<F: JsonFormat> JsonWriter<F> {
 
     #[inline]
     fn raw_int<I: itoap::Integer>(&mut self, v: I) {
-        let c = self.reserve_cursor();
+        let c = self.reserve_cursor_64();
         // SAFETY: `MAX_LEN` < `RESERVE_MIN`
         #[expect(unsafe_code)]
         unsafe {
@@ -141,7 +158,7 @@ impl<F: JsonFormat> JsonWriter<F> {
 
     #[inline]
     fn raw_float<T: zmij::Float>(&mut self, v: T) {
-        let c = self.reserve_cursor();
+        let c = self.reserve_cursor_64();
         // SAFETY: zmij buffer < `RESERVE_MIN`
         #[expect(unsafe_code)]
         unsafe {
@@ -149,13 +166,32 @@ impl<F: JsonFormat> JsonWriter<F> {
         }
     }
 
-    /// format indent + restore the slack
+    /// format indent
     #[inline]
     fn indent(&mut self) {
-        if !F::COMPACT {
-            self.fmt.indent(&mut self.buf);
-            self.buf.reserve(RESERVE_MIN);
+        if F::COMPACT {
+            return;
         }
+        let n = self.fmt.pad();
+        if n < NEWLIKE_INDENT_64.len() {
+            let c = self.reserve_cursor_n::<{ NEWLIKE_INDENT_64.len() }>();
+            // SAFETY: 64 + slack reserved, `1 + n <= 64`
+            #[expect(unsafe_code)]
+            unsafe {
+                self.set_len_to(c.push_n(NEWLIKE_INDENT_64, 1 + n));
+            }
+        } else {
+            self.indent_cold(n);
+        }
+    }
+
+    /// really deep nesting, just memset the spaces
+    #[cold]
+    #[inline(never)]
+    fn indent_cold(&mut self, n: usize) {
+        self.buf.reserve(1 + n + RESERVE_MIN);
+        self.buf.push(b'\n');
+        self.buf.resize(self.buf.len() + n, b' ');
     }
 
     // ------------------------------------------------------------------------
@@ -274,7 +310,7 @@ impl<F: JsonFormat> JsonWriter<F> {
     #[inline]
     pub(crate) fn write_f32_key(&mut self, v: f32) {
         debug_assert!(v.is_finite(), "f32 key must be finite");
-        let c = self.reserve_cursor();
+        let c = self.reserve_cursor_64();
         // SAFETY: quotes + zmij buffer < `RESERVE_MIN`
         #[expect(unsafe_code)]
         unsafe {
@@ -285,7 +321,7 @@ impl<F: JsonFormat> JsonWriter<F> {
     #[inline]
     pub(crate) fn write_f64_key(&mut self, v: f64) {
         debug_assert!(v.is_finite(), "f64 key must be finite");
-        let c = self.reserve_cursor();
+        let c = self.reserve_cursor_64();
         // SAFETY: quotes + zmij buffer < `RESERVE_MIN`
         #[expect(unsafe_code)]
         unsafe {
@@ -342,11 +378,10 @@ impl<F: JsonFormat> JsonWriter<F> {
 
     #[inline]
     pub(crate) fn colon(&mut self) {
-        // SAFETY: slack invariant
-        self.raw_byte(b':');
-        if !F::COMPACT {
-            self.fmt.sep(&mut self.buf);
-            self.buf.reserve(RESERVE_MIN);
+        if F::COMPACT {
+            self.raw_byte(b':');
+        } else {
+            self.raw(*b": ");
         }
     }
 }
