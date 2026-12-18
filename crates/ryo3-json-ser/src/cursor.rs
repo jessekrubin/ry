@@ -6,8 +6,10 @@
 pub(crate) struct JsonCursor(*mut u8);
 
 impl JsonCursor {
+    /// # Safety
+    /// result stays in the allocation (or one past it)
     #[inline(always)]
-    const unsafe fn add(self, count: usize) -> Self {
+    pub(crate) const unsafe fn add(self, count: usize) -> Self {
         unsafe { Self(self.0.add(count)) }
     }
 
@@ -33,15 +35,24 @@ impl JsonCursor {
         }
     }
 
-    /// store all `N` bytes, keep `n`
+    /// store all `N` bytes, don't advance
     ///
     /// # Safety
-    /// `N` bytes reserved, `n <= N`
+    /// `N` bytes reserved
     #[inline(always)]
-    pub(crate) const unsafe fn push_n<const N: usize>(self, bytes: [u8; N], n: usize) -> Self {
+    pub(crate) const unsafe fn write<const N: usize>(self, bytes: [u8; N]) {
+        unsafe { self.0.cast::<[u8; N]>().write_unaligned(bytes) }
+    }
+
+    /// store all `N` bytes, advance `len` (rest is scratch)
+    ///
+    /// # Safety
+    /// `N` bytes reserved, `len <= N`
+    #[inline(always)]
+    pub(crate) const unsafe fn push_len<const N: usize>(self, bytes: [u8; N], len: usize) -> Self {
         unsafe {
             self.0.cast::<[u8; N]>().write_unaligned(bytes);
-            self.add(n)
+            self.add(len)
         }
     }
 

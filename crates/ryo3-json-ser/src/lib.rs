@@ -2,6 +2,7 @@
 mod cursor;
 mod error;
 pub mod escape;
+mod float;
 mod format;
 mod serializer;
 mod writer;
