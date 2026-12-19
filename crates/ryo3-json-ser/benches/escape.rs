@@ -1,7 +1,6 @@
 //! string escape benches
 //!
 //! `cargo bench -p ryo3-json-ser --bench escape`
-#![expect(unused_crate_dependencies)]
 use std::hint::black_box;
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};

@@ -164,13 +164,13 @@ impl<'a, F: JsonFormat> ser::Serializer for &'a mut Serializer<F> {
 
     #[inline]
     fn serialize_f32(self, v: f32) -> Result<()> {
-        self.w.write_f32(v);
+        self.w.write_float(v);
         Ok(())
     }
 
     #[inline]
     fn serialize_f64(self, v: f64) -> Result<()> {
-        self.w.write_f64(v);
+        self.w.write_float(v);
         Ok(())
     }
 
@@ -450,13 +450,19 @@ impl<F: JsonFormat> ser::SerializeStruct for Container<'_, F> {
     type Ok = ();
     type Error = JsonSerError;
 
-    #[inline]
+    // must inline so `&'static str` keys const fold (struct_flags faster)
+    #[expect(clippy::inline_always, reason = "profiled it")]
+    #[inline(always)]
     fn serialize_field<T: ?Sized + ser::Serialize>(
         &mut self,
         key: &'static str,
         value: &T,
     ) -> Result<()> {
-        ser::SerializeMap::serialize_entry(self, key, value)
+        self.ser.w.elem_begin();
+        self.ser.w.write_field_key(key);
+        value.serialize(&mut *self.ser)?;
+        self.ser.w.comma();
+        Ok(())
     }
 
     #[inline]
@@ -566,7 +572,7 @@ impl<F: JsonFormat> ser::Serializer for MapKey<'_, F> {
 
     fn serialize_f32(self, v: f32) -> Result<()> {
         if v.is_finite() {
-            self.0.w.write_f32_key(v);
+            self.0.w.write_float_key(v);
             Ok(())
         } else {
             Err(JsonSerError::float_key_must_be_finite())
@@ -575,7 +581,7 @@ impl<F: JsonFormat> ser::Serializer for MapKey<'_, F> {
 
     fn serialize_f64(self, v: f64) -> Result<()> {
         if v.is_finite() {
-            self.0.w.write_f64_key(v);
+            self.0.w.write_float_key(v);
             Ok(())
         } else {
             Err(JsonSerError::float_key_must_be_finite())

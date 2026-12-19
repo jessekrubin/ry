@@ -7,6 +7,14 @@
 
 ---
 
+## v0.0.117 [2026-12-18]
+
+- `ryo3-json-ser`
+  - cursor api for json writing
+  - making indented json writing faster
+
+---
+
 ## v0.0.116 [2026-12-15]
 
 - `ryo3-walkdir`
