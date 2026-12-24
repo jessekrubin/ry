@@ -33,8 +33,7 @@ _TzName: t.TypeAlias = TimezoneDbName | str
 # ==== TYPE-ALIASES ====
 # fmt: off
 _ExactUnit: t.TypeAlias = t.Literal[
-    "hour", "minute", "second",
-    "millisecond", "microsecond", "nanosecond"
+    "hour", "minute", "second", "millisecond", "microsecond", "nanosecond"
 ]
 _CalendarUnit: t.TypeAlias = t.Literal["year", "month", "week", "day"]
 _Unit: t.TypeAlias = _CalendarUnit | _ExactUnit

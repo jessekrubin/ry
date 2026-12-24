@@ -95,7 +95,10 @@ def test_datetime_difference(dt1: ry.DateTime, dt2: ry.DateTime) -> None:
     st.integers(min_value=1, max_value=1000),
 )
 def test_datetime_rounding(
-    dt: ry.DateTime, unit: _Unit, mode: _RoundMode, increment: int
+    dt: ry.DateTime,
+    unit: _Unit,
+    mode: _RoundMode,
+    increment: int,
 ) -> None:
     """Test that rounding a datetime with various options works correctly"""
     if unit in ("year", "month", "week"):
@@ -104,12 +107,12 @@ def test_datetime_rounding(
             rounded_dt = dt._round(options)
     else:
         try:
-            options = ry.DateTimeRound(smallest=unit, mode=mode, increment=increment)  # type: ignore[arg-type]
+            options = ry.DateTimeRound(smallest=unit, mode=mode, increment=increment)
             rounded_dt = dt._round(options)
             assert isinstance(rounded_dt, ry.DateTime)
         except ValueError:  # TODO: fix this
             options = ry.DateTimeRound(
-                smallest=unit,  # type: ignore[arg-type]
+                smallest=unit,
                 mode=mode,
                 increment=increment,
             )
