@@ -49,15 +49,6 @@ pub(crate) fn read_bytes(py: Python<'_>, path: PathLike) -> PyResult<Py<PyAny>> 
     Ok(PyBytes::new(py, &fbytes).into())
 }
 
-#[pyfunction]
-#[pyo3(warn(
-    message = "`ry.read_text` is deprecated; use `ry.read_str` instead [removal: v0.0.118]",
-    category = pyo3::exceptions::PyDeprecationWarning
-))]
-pub(crate) fn read_text(py: Python<'_>, path: PathLike) -> PyResult<PyUtf8Bytes> {
-    read_str(py, path)
-}
-
 fn write_impl<P: AsRef<Path>, C: AsRef<[u8]>>(fspath: P, b: C) -> PyResult<usize> {
     std::fs::write(fspath.as_ref(), b.as_ref()).map_py_io_err_with_path(fspath)?;
     Ok(b.as_ref().len())
@@ -66,15 +57,6 @@ fn write_impl<P: AsRef<Path>, C: AsRef<[u8]>>(fspath: P, b: C) -> PyResult<usize
 #[pyfunction]
 pub(crate) fn read_link(path: PathBuf) -> PyResult<PathBuf> {
     std::fs::read_link(&path).map_py_io_err_with_path(path)
-}
-
-#[pyfunction]
-#[pyo3(warn(
-    message = "`ry.read_to_string` is deprecated; use `ry.read_str` instead [removal: v0.0.118]",
-    category = pyo3::exceptions::PyDeprecationWarning
-))]
-pub(crate) fn read_to_string(py: Python<'_>, path: PathLike) -> PyResult<PyUtf8Bytes> {
-    read_str(py, path)
 }
 
 // invalid utf8 -> `UnicodeDecodeError`
@@ -88,7 +70,8 @@ pub(crate) fn read_str(py: Python<'_>, path: PathLike) -> PyResult<PyUtf8Bytes> 
 
 #[pyfunction]
 pub(crate) fn write(py: Python<'_>, path: PathBuf, data: &Bound<'_, PyAny>) -> PyResult<usize> {
-    if let Ok(pystr) = data.cast_exact::<pyo3::types::PyString>() {
+    use ryo3_core::PyCastExactOpt;
+    if let Some(pystr) = data.cast_exact_opt::<pyo3::types::PyString>() {
         let s = pystr.extract::<&str>()?;
         let bytes = s.as_bytes();
         py.detach(|| write_impl(path, bytes))
@@ -104,15 +87,6 @@ pub(crate) fn write(py: Python<'_>, path: PathBuf, data: &Bound<'_, PyAny>) -> P
 pub(crate) fn write_bytes(py: Python<'_>, path: PathBuf, buf: ReadableBuffer) -> PyResult<usize> {
     let bref = buf.as_ref();
     py.detach(|| write_impl(path, bref))
-}
-
-#[pyfunction]
-#[pyo3(warn(
-    message = "`ry.write_text` is deprecated; use `ry.write_str` instead [removal: v0.0.118]",
-    category = pyo3::exceptions::PyDeprecationWarning
-))]
-pub(crate) fn write_text(py: Python<'_>, path: PathBuf, s: &str) -> PyResult<usize> {
-    write_str(py, path, s)
 }
 
 #[pyfunction]

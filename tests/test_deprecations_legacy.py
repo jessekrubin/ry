@@ -7,6 +7,9 @@ import pytest
 
 import ry
 
+if t.TYPE_CHECKING:
+    from pathlib import Path
+
 
 def _deprecation_message(
     old: str, new: str, removal_version: str, *, escape: bool = True
@@ -190,3 +193,59 @@ class TestDurationIntDeprecation:
             ),
         ):
             assert int(ry.SignedDuration(*secs_nanos)) == expected  # type: ignore[call-overload]  # ty:ignore[invalid-argument-type]
+
+
+@pytest.mark.skip(reason="removed in v0.0.118")
+class TestFsStrDeprecations:
+    def test_read_text(self, tmp_path: Path) -> None:
+        p = tmp_path / "a.txt"
+        p.write_text("hi")
+        with pytest.warns(
+            DeprecationWarning,
+            match=_deprecation_message("ry.read_text", "ry.read_str", "v0.0.118"),
+        ):
+            assert ry.read_text(p) == "hi"  # type: ignore[attr-defined]  # ty:ignore[missing-attribute]
+
+    def test_read_to_string(self, tmp_path: Path) -> None:
+        p = tmp_path / "a.txt"
+        p.write_text("hi")
+        with pytest.warns(
+            DeprecationWarning,
+            match=_deprecation_message("ry.read_to_string", "ry.read_str", "v0.0.118"),
+        ):
+            assert ry.read_to_string(p) == "hi"  # type: ignore[attr-defined]  # ty:ignore[missing-attribute]
+
+    def test_write_text(self, tmp_path: Path) -> None:
+        p = tmp_path / "a.txt"
+        with pytest.warns(
+            DeprecationWarning,
+            match=_deprecation_message("ry.write_text", "ry.write_str", "v0.0.118"),
+        ):
+            assert ry.write_text(p, "hi") == 2  # type: ignore[attr-defined]  # ty:ignore[missing-attribute]
+        assert p.read_text() == "hi"
+
+    @pytest.mark.anyio
+    async def test_read_to_string_async(self, tmp_path: Path) -> None:
+        p = tmp_path / "a.txt"
+        p.write_text("hi")
+        with pytest.warns(
+            DeprecationWarning,
+            match=_deprecation_message(
+                "ry.read_to_string_async", "ry.read_str_async", "v0.0.118"
+            ),
+        ):
+            coro = ry.read_to_string_async(p)  # type: ignore[attr-defined]  # ty:ignore[missing-attribute]
+        assert await coro == "hi"
+
+    @pytest.mark.anyio
+    async def test_write_string_async(self, tmp_path: Path) -> None:
+        p = tmp_path / "a.txt"
+        with pytest.warns(
+            DeprecationWarning,
+            match=_deprecation_message(
+                "ry.write_string_async", "ry.write_str_async", "v0.0.118"
+            ),
+        ):
+            coro = ry.write_string_async(p, "hi")  # type: ignore[attr-defined]  # ty:ignore[missing-attribute]
+        assert await coro == 2
+        assert p.read_text() == "hi"
