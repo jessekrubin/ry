@@ -7,6 +7,12 @@
 
 ---
 
+## v0.0.118 [unreleased]
+
+- MSRV bump to `1.101.x` ~ primarily for the new `trim-paths` cargo cfg
+
+---
+
 ## v0.0.117 [2026-12-18]
 
 - `ryo3-json-ser`
