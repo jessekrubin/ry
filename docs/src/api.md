@@ -288,8 +288,6 @@ from ry.ryo3._std import read_dir as read_dir
 from ry.ryo3._std import read_link as read_link
 from ry.ryo3._std import read_str as read_str
 from ry.ryo3._std import read_stream as read_stream
-from ry.ryo3._std import read_text as read_text
-from ry.ryo3._std import read_to_string as read_to_string
 from ry.ryo3._std import remove_dir as remove_dir
 from ry.ryo3._std import remove_dir_all as remove_dir_all
 from ry.ryo3._std import remove_file as remove_file
@@ -300,7 +298,6 @@ from ry.ryo3._std import symlink_metadata as symlink_metadata
 from ry.ryo3._std import write as write
 from ry.ryo3._std import write_bytes as write_bytes
 from ry.ryo3._std import write_str as write_str
-from ry.ryo3._std import write_text as write_text
 from ry.ryo3._tokio import AsyncDirEntry as AsyncDirEntry
 from ry.ryo3._tokio import AsyncFile as AsyncFile
 from ry.ryo3._tokio import AsyncFileReadStream as AsyncFileReadStream
@@ -319,7 +316,6 @@ from ry.ryo3._tokio import read_dir_async as read_dir_async
 from ry.ryo3._tokio import read_link_async as read_link_async
 from ry.ryo3._tokio import read_str_async as read_str_async
 from ry.ryo3._tokio import read_stream_async as read_stream_async
-from ry.ryo3._tokio import read_to_string_async as read_to_string_async
 from ry.ryo3._tokio import remove_dir_all_async as remove_dir_all_async
 from ry.ryo3._tokio import remove_dir_async as remove_dir_async
 from ry.ryo3._tokio import remove_file_async as remove_file_async
@@ -327,7 +323,6 @@ from ry.ryo3._tokio import rename_async as rename_async
 from ry.ryo3._tokio import sleep_async as sleep_async
 from ry.ryo3._tokio import write_async as write_async
 from ry.ryo3._tokio import write_str_async as write_str_async
-from ry.ryo3._tokio import write_string_async as write_string_async
 from ry.ryo3._tokio_websockets import WebSocket as WebSocket
 from ry.ryo3._tokio_websockets import WsMessage as WsMessage
 from ry.ryo3._tokio_websockets import websocket as websocket
@@ -2352,8 +2347,7 @@ _TzName: t.TypeAlias = TimezoneDbName | str
 # ==== TYPE-ALIASES ====
 # fmt: off
 _ExactUnit: t.TypeAlias = t.Literal[
-    "hour", "minute", "second",
-    "millisecond", "microsecond", "nanosecond"
+    "hour", "minute", "second", "millisecond", "microsecond", "nanosecond"
 ]
 _CalendarUnit: t.TypeAlias = t.Literal["year", "month", "week", "day"]
 _Unit: t.TypeAlias = _CalendarUnit | _ExactUnit
@@ -7621,7 +7615,6 @@ class SqlFormatter:
 import datetime as pydt
 import ipaddress
 import pathlib
-import sys
 import typing as t
 from os import PathLike
 from types import TracebackType
@@ -7632,11 +7625,6 @@ from ry._types import (
 )
 from ry.protocols import FromStr, RyIterator, ToPy, ToPyTimeDelta, ToString, _Parse
 from ry.ryo3._bytes import Bytes
-
-if sys.version_info >= (3, 13):
-    from warnings import deprecated
-else:
-    from typing_extensions import deprecated
 
 # =============================================================================
 # CONSTANTS
@@ -8181,15 +8169,7 @@ def read_stream(
     """
 
 
-@deprecated(
-    "`ry.read_text` is deprecated; use `ry.read_str` instead [removal: v0.0.118]"
-)
-def read_text(path: FsPathLike) -> str: ...
 def read_str(path: FsPathLike) -> str: ...
-@deprecated(
-    "`ry.read_to_string` is deprecated; use `ry.read_str` instead [removal: v0.0.118]"
-)
-def read_to_string(path: FsPathLike) -> str: ...
 def remove_dir(path: FsPathLike) -> None: ...
 def remove_dir_all(path: FsPathLike) -> None: ...
 def remove_file(path: FsPathLike) -> None: ...
@@ -8198,10 +8178,6 @@ def soft_link(original: FsPathLike, link: FsPathLike) -> None: ...
 def symlink_metadata(path: FsPathLike) -> Metadata: ...
 def write(path: FsPathLike, data: Buffer | str) -> int: ...
 def write_bytes(path: FsPathLike, buf: bytes) -> int: ...
-@deprecated(
-    "`ry.write_text` is deprecated; use `ry.write_str` instead [removal: v0.0.118]"
-)
-def write_text(path: FsPathLike, s: str) -> int: ...
 def write_str(path: FsPathLike, s: str) -> int: ...
 
 
@@ -8662,7 +8638,6 @@ class SocketAddr(
 """ryo3-tokio ~ types"""
 
 import pathlib
-import sys
 import typing as t
 from collections.abc import Generator
 from types import TracebackType
@@ -8671,11 +8646,6 @@ from ry import Bytes
 from ry._types import Buffer, FsPathLike, OpenBinaryMode
 from ry.protocols import RyAsyncIterator
 from ry.ryo3._std import FileType, Metadata
-
-if sys.version_info >= (3, 13):
-    from warnings import deprecated
-else:
-    from typing_extensions import deprecated
 
 
 # =============================================================================
@@ -8693,17 +8663,9 @@ async def remove_dir_all_async(path: FsPathLike) -> None: ...
 async def remove_file_async(path: FsPathLike) -> None: ...
 async def read_link_async(path: FsPathLike) -> FsPathLike: ...
 async def read_str_async(path: FsPathLike) -> str: ...
-@deprecated(
-    "`ry.read_to_string_async` is deprecated; use `ry.read_str_async` instead [removal: v0.0.118]"
-)
-async def read_to_string_async(path: FsPathLike) -> str: ...
 async def rename_async(src: FsPathLike, dst: FsPathLike) -> None: ...
 async def write_async(path: FsPathLike, buf: Buffer) -> int: ...
 async def write_str_async(path: FsPathLike, s: str) -> int: ...
-@deprecated(
-    "`ry.write_string_async` is deprecated; use `ry.write_str_async` instead [removal: v0.0.118]"
-)
-async def write_string_async(path: FsPathLike, s: str) -> int: ...
 async def exists_async(path: FsPathLike) -> bool: ...
 
 

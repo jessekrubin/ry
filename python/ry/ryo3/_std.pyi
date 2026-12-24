@@ -3,7 +3,6 @@
 import datetime as pydt
 import ipaddress
 import pathlib
-import sys
 import typing as t
 from os import PathLike
 from types import TracebackType
@@ -14,11 +13,6 @@ from ry._types import (
 )
 from ry.protocols import FromStr, RyIterator, ToPy, ToPyTimeDelta, ToString, _Parse
 from ry.ryo3._bytes import Bytes
-
-if sys.version_info >= (3, 13):
-    from warnings import deprecated
-else:
-    from typing_extensions import deprecated
 
 # =============================================================================
 # CONSTANTS
@@ -543,15 +537,7 @@ def read_stream(
 
     """
 
-@deprecated(
-    "`ry.read_text` is deprecated; use `ry.read_str` instead [removal: v0.0.118]"
-)
-def read_text(path: FsPathLike) -> str: ...
 def read_str(path: FsPathLike) -> str: ...
-@deprecated(
-    "`ry.read_to_string` is deprecated; use `ry.read_str` instead [removal: v0.0.118]"
-)
-def read_to_string(path: FsPathLike) -> str: ...
 def remove_dir(path: FsPathLike) -> None: ...
 def remove_dir_all(path: FsPathLike) -> None: ...
 def remove_file(path: FsPathLike) -> None: ...
@@ -560,10 +546,6 @@ def soft_link(original: FsPathLike, link: FsPathLike) -> None: ...
 def symlink_metadata(path: FsPathLike) -> Metadata: ...
 def write(path: FsPathLike, data: Buffer | str) -> int: ...
 def write_bytes(path: FsPathLike, buf: bytes) -> int: ...
-@deprecated(
-    "`ry.write_text` is deprecated; use `ry.write_str` instead [removal: v0.0.118]"
-)
-def write_text(path: FsPathLike, s: str) -> int: ...
 def write_str(path: FsPathLike, s: str) -> int: ...
 
 # =============================================================================

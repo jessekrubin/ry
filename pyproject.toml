@@ -53,7 +53,7 @@ dev = [
   "hypothesis>=6.124.2",
   "ipython>=9.5.0",
   "maturin>=1.16.0",
-  "mypy",
+  "mypy>=2.5.0",
   "prek>=0.4.6",
   "pydantic>=2.11.7",
   "pytest>=9.0.1",
@@ -145,7 +145,7 @@ report.precision = 2
 ignore_missing_imports = true
 python_version = "3.11"
 warn_redundant_casts = true
-enable_error_code = [ "deprecated" ]
+enable_error_code = [ "deprecated", "ignore-without-code" ]
 strict = true
 # plugins = [ "pydantic.mypy" ]
 overrides = [
@@ -175,7 +175,7 @@ executionEnvironments = [
 [tool.ty]  # https://docs.astral.sh/ty/reference/configuration/
 analysis.allowed-unresolved-imports = [ "tests.**", "xxhash.**" ]
 analysis.replace-imports-with-any = [ "numpy.**", "xxhash.**" ]
-# Multiple directories (priority order)
+analysis.respect-type-ignore-comments = false  # https://docs.astral.sh/ty/reference/configuration/#respect-type-ignore-comments
 environment.root = [ ".", "./python", "./scripts" ]
 src.exclude-scripts = true
 overrides = [

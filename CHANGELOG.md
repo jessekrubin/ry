@@ -7,6 +7,18 @@
 
 ---
 
+## v0.0.118 [unreleased]
+
+- MSRV bump to `1.101.x` ~ primarily for the new `trim-paths` cargo cfg
+- `ryo3-std`
+  - **DEPRECATED/REMOVED:** deprecated `read_text`/`read_to_string` ~ use
+    `read_str`; `write_text` ~ use `write_str`
+- `ryo3-tokio`
+  - **DEPRECATED/REMOVED:** deprecated `read_to_string_async` ~ use
+    `read_str_async`; `write_string_async` ~ use `write_str_async`
+
+---
+
 ## v0.0.117 [2026-12-18]
 
 - `ryo3-json-ser`

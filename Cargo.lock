@@ -1297,9 +1297,9 @@ checksum = "2604dd126bb14f13fb5d1bd6a66155079cb9fa655b37f875b3a742c705dbed17"
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libmimalloc-sys"
@@ -1348,9 +1348,9 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lz4rip"
-version = "0.12.22"
+version = "0.12.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c83e78442cc4f963b49b67b1813c791fa9b12f79c05acd9c66ecc7c731720c0f"
+checksum = "e4bd0ac349a999d173cca458fb99bb9c52da6914a157a02e4ff66d484529fb6a"
 dependencies = [
  "lz4rip-core",
  "lz4rip-decode",
@@ -1375,9 +1375,9 @@ dependencies = [
 
 [[package]]
 name = "lz4rip-encode"
-version = "0.10.27"
+version = "0.10.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f9a418bf983a938378a3dada865206497596a18c2c63b99666d60f84eed2b45"
+checksum = "428186dd22a207a31aeb2323da9409ff746dd3bf82393588d7e2396f4d2d9f57"
 dependencies = [
  "lz4rip-core",
 ]
@@ -1965,7 +1965,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ry"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "cc",
  "jiff",
@@ -1980,7 +1980,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "jiff",
  "pyo3",
@@ -2028,7 +2028,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-aws-lc"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "aws-lc-rs",
  "pyo3",
@@ -2038,7 +2038,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-brotli"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "brotli",
  "pyo3",
@@ -2047,7 +2047,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-burli"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "burli-encode",
  "pyo3",
@@ -2056,7 +2056,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-bytes"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "bytes",
  "memchr",
@@ -2066,7 +2066,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-cookie"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "cookie",
  "pyo3",
@@ -2078,7 +2078,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-core"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -2087,7 +2087,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-crc32fast"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "crc32fast",
  "pyo3",
@@ -2097,14 +2097,14 @@ dependencies = [
 
 [[package]]
 name = "ryo3-dev"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
 ]
 
 [[package]]
 name = "ryo3-dirs"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "dirs",
  "pyo3",
@@ -2112,7 +2112,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-flate2"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "flate2",
  "pyo3",
@@ -2121,7 +2121,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-fnv"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-bytes",
@@ -2130,7 +2130,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-fspath"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-bytes",
@@ -2145,7 +2145,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-glob"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "glob",
  "pyo3",
@@ -2155,7 +2155,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-globset"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "globset",
  "pyo3",
@@ -2164,7 +2164,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-heck"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "heck",
  "pyo3",
@@ -2172,7 +2172,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-http"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "http",
  "pyo3",
@@ -2184,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-ignore"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "ignore",
  "pyo3",
@@ -2192,7 +2192,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-jiff"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "jiff",
  "pyo3",
@@ -2208,7 +2208,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-jiff-core"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "jiff",
  "pyo3",
@@ -2219,7 +2219,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-jiter"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "jiter",
  "pyo3",
@@ -2229,7 +2229,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-json"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "jiter",
  "pyo3",
@@ -2244,7 +2244,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-json-ser"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "criterion",
  "itoap",
@@ -2256,7 +2256,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-lz4rip"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "lz4rip",
  "pyo3",
@@ -2266,14 +2266,14 @@ dependencies = [
 
 [[package]]
 name = "ryo3-macro-rules"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
 ]
 
 [[package]]
 name = "ryo3-memchr"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "memchr",
  "pyo3",
@@ -2283,21 +2283,21 @@ dependencies = [
 
 [[package]]
 name = "ryo3-pydantic"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
 ]
 
 [[package]]
 name = "ryo3-quick-maths"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
 ]
 
 [[package]]
 name = "ryo3-regex"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "regex",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-reqwest"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "bytes",
  "encoding_rs",
@@ -2341,7 +2341,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-same-file"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-core",
@@ -2350,7 +2350,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-serde"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "jiff",
  "pyo3",
@@ -2369,7 +2369,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-shlex"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "shlex",
@@ -2377,7 +2377,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-size"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -2387,7 +2387,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-sqlformat"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-core",
@@ -2396,7 +2396,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-std"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "jiff",
  "memchr",
@@ -2411,7 +2411,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-tokio"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-bytes",
@@ -2424,7 +2424,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-tokio-rt"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -2433,7 +2433,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-tokio-websockets"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "bytes",
  "futures-util",
@@ -2455,7 +2455,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-twox-hash"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-bytes",
@@ -2465,7 +2465,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-ulid"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -2479,7 +2479,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-unindent"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "unindent",
@@ -2487,7 +2487,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-url"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -2501,7 +2501,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-uuid"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -2515,7 +2515,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-walkdir"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-core",
@@ -2526,7 +2526,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-which"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-regex",
@@ -2535,7 +2535,7 @@ dependencies = [
 
 [[package]]
 name = "ryo3-zstd"
-version = "0.0.117"
+version = "0.0.118"
 dependencies = [
  "pyo3",
  "ryo3-bytes",
@@ -2718,9 +2718,9 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "socket2"
@@ -2831,18 +2831,18 @@ checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2916,9 +2916,9 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
-version = "1.54.2"
+version = "1.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
+checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
 dependencies = [
  "bytes",
  "libc",
@@ -2926,7 +2926,7 @@ dependencies = [
  "pin-project-lite",
  "socket2",
  "tokio-macros",
- "windows-sys 0.61.2",
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -3175,9 +3175,9 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "uuid"
-version = "1.29.3"
+version = "1.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 dependencies = [
  "getrandom 0.4.4",
  "js-sys",
@@ -3185,7 +3185,17 @@ dependencies = [
  "rand",
  "serde_core",
  "sha1_smol",
+ "uuid-rng-internal",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "uuid-rng-internal"
+version = "1.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d90d96a7f8195eef73b28dbfe2934da0b4c8b605407bf8c6abd58d7e00ed68cb"
+dependencies = [
+ "rand",
 ]
 
 [[package]]
@@ -3652,27 +3662,27 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zstd"
-version = "0.14.5"
+version = "0.14.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "465cb081cac3a28a84ef547702dba1fe0f4a9f22e4e57a0b675ceee028c2af80"
+checksum = "d25f36787002b70aac879a442581115c6e081666bcb8c3ed9e84ce39d7808e7f"
 dependencies = [
  "zstd-safe",
 ]
 
 [[package]]
 name = "zstd-safe"
-version = "8.4.0"
+version = "8.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b09bddd92c53b91833f4df03e0ea07e02d8367cfcd15a3b9acda94fc273f793"
+checksum = "0f95732a2aa71ff534f91aeeab9563307c63f6cf74e84c6dac899e6bcdec8fcc"
 dependencies = [
  "zstd-sys",
 ]
 
 [[package]]
 name = "zstd-sys"
-version = "2.2.0+zstd.1.6.0"
+version = "2.2.1+zstd.1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
+checksum = "f2942abde77c8e89708627091e1001f664c8f50e4979ca99d0d30a4ee5f40127"
 dependencies = [
  "cc",
  "pkg-config",

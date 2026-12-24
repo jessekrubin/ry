@@ -96,15 +96,6 @@ pub fn read_link_async(py: Python<'_>, path: PathBuf) -> PyResult<Bound<'_, RyCo
     })
 }
 
-#[pyfunction]
-#[pyo3(warn(
-    message = "`ry.read_to_string_async` is deprecated; use `ry.read_str_async` instead [removal: v0.0.118]",
-    category = pyo3::exceptions::PyDeprecationWarning
-))]
-pub fn read_to_string_async(py: Python<'_>, path: PathBuf) -> PyResult<Bound<'_, RyCoroutine>> {
-    read_str_async(py, path)
-}
-
 // invalid utf8 -> `UnicodeDecodeError`
 #[pyfunction]
 pub fn read_str_async(py: Python<'_>, path: PathBuf) -> PyResult<Bound<'_, RyCoroutine>> {
@@ -164,19 +155,6 @@ pub fn write_async(
         fs::write(&path, buf.as_slice()).map_py_io_err_with_path(&path)?;
         Ok(buf.len())
     })
-}
-
-#[pyfunction]
-#[pyo3(warn(
-    message = "`ry.write_string_async` is deprecated; use `ry.write_str_async` instead [removal: v0.0.118]",
-    category = pyo3::exceptions::PyDeprecationWarning
-))]
-pub fn write_string_async(
-    py: Python<'_>,
-    path: PathBuf,
-    s: PyBackedStr,
-) -> PyResult<Bound<'_, RyCoroutine>> {
-    write_str_async(py, path, s)
 }
 
 #[pyfunction]
@@ -245,13 +223,11 @@ pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(read_link_async, m)?)?;
     m.add_function(wrap_pyfunction!(read_stream_async, m)?)?;
     m.add_function(wrap_pyfunction!(read_str_async, m)?)?;
-    m.add_function(wrap_pyfunction!(read_to_string_async, m)?)?;
     m.add_function(wrap_pyfunction!(remove_dir_all_async, m)?)?;
     m.add_function(wrap_pyfunction!(remove_dir_async, m)?)?;
     m.add_function(wrap_pyfunction!(remove_file_async, m)?)?;
     m.add_function(wrap_pyfunction!(rename_async, m)?)?;
     m.add_function(wrap_pyfunction!(write_async, m)?)?;
     m.add_function(wrap_pyfunction!(write_str_async, m)?)?;
-    m.add_function(wrap_pyfunction!(write_string_async, m)?)?;
     Ok(())
 }

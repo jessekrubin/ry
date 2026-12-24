@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import datetime as pydt
 import os
+import subprocess
+import sys
 import typing as t
 import uuid
 
@@ -343,37 +345,58 @@ def test_eq_ord_generated() -> None:
     assert sorted([hi, lo]) == [lo, hi]
 
 
+_FORK_SCRIPT = """
+import os
+
+from ry import ULID
+
+
+def main() -> None:
+    # w/o the reset the child keeps the parent's monotonic generator, so a
+    # child ulid in the same ms as the parent's last one is exactly
+    # `last + 1` ~ the same "next" ulid the parent hands out
+    conclusive = 0
+    for _ in range(500):
+        last = ULID()
+        r, w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            try:
+                os.write(w, str(ULID()).encode())
+            finally:
+                os._exit(0)
+        os.close(w)
+        os.waitpid(pid, 0)
+        child = ULID.from_str(os.read(r, 64).decode())
+        os.close(r)
+        if child.milliseconds != last.milliseconds:
+            continue  # crossed a ms ~ proves nothing either way
+        conclusive += 1
+        assert int(child) != int(last) + 1
+        if conclusive >= 10:
+            break
+    print(conclusive)
+
+
+if __name__ == "__main__":
+    main()
+"""
+
+
 class TestULIDFork:
     """child after `os.fork()` must not hand out the parent's next ulid"""
 
     def test_fork_child_generator(self) -> None:
-        fork = getattr(os, "fork", None)
-        if fork is None:
+        if not hasattr(os, "fork"):
             pytest.skip("no fork")
-        # w/o the reset the child keeps the parent's monotonic generator, so a
-        # child ulid in the same ms as the parent's last one is exactly
-        # `last + 1` ~ the same "next" ulid the parent hands out
-        conclusive = 0
-        for _ in range(500):
-            last = ULID()
-            r, w = os.pipe()
-            pid = fork()
-            if pid == 0:  # pragma: no cover - child
-                try:
-                    os.write(w, str(ULID()).encode())
-                finally:
-                    os._exit(0)
-            os.close(w)
-            os.waitpid(pid, 0)
-            child = ULID.from_str(os.read(r, 64).decode())
-            os.close(r)
-            if child.milliseconds != last.milliseconds:
-                continue  # crossed a ms ~ proves nothing either way
-            conclusive += 1
-            assert int(child) != int(last) + 1
-            if conclusive >= 10:
-                break
-        if not conclusive:
+        res = subprocess.run(
+            [sys.executable, "-c", _FORK_SCRIPT],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert res.returncode == 0, res.stderr
+        if int(res.stdout) == 0:
             pytest.skip("fork never landed in the same ms")
 
     def test_reset_generator_callable(self) -> None:

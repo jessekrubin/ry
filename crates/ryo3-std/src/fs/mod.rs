@@ -38,8 +38,6 @@ pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(functions::read_link, m)?)?;
     m.add_function(wrap_pyfunction!(functions::read_str, m)?)?;
     m.add_function(wrap_pyfunction!(functions::read_stream, m)?)?;
-    m.add_function(wrap_pyfunction!(functions::read_text, m)?)?;
-    m.add_function(wrap_pyfunction!(functions::read_to_string, m)?)?;
     m.add_function(wrap_pyfunction!(functions::remove_dir, m)?)?;
     m.add_function(wrap_pyfunction!(functions::remove_dir_all, m)?)?;
     m.add_function(wrap_pyfunction!(functions::remove_file, m)?)?;
@@ -49,6 +47,5 @@ pub fn pymod_add(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(functions::write, m)?)?;
     m.add_function(wrap_pyfunction!(functions::write_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(functions::write_str, m)?)?;
-    m.add_function(wrap_pyfunction!(functions::write_text, m)?)?;
     Ok(())
 }

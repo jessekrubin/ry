@@ -666,7 +666,7 @@ def test_stringify_set() -> None:
     }
     res = ry.stringify(data, fmt=True)
     parsed = ry.parse_json(res)
-    parsed["set"] = set(parsed["set"])  # type: ignore
+    parsed["set"] = set(parsed["set"])  # type: ignore[arg-type, assignment, call-overload,index]  # ty: ignore[invalid-argument-type, invalid-assignment, not-subscriptable]
     assert parsed == {  # type: ignore[comparison-overlap]
         "set": {1, 2, 3},
     }
@@ -679,7 +679,7 @@ def test_stringify_frozenset() -> None:
     }
     res = ry.stringify(data, fmt=True)
     parsed = ry.parse_json(res)
-    parsed["frozenset"] = frozenset(parsed["frozenset"])  # type: ignore
+    parsed["frozenset"] = frozenset(parsed["frozenset"])  # type: ignore[arg-type, assignment, call-overload,index]  # ty: ignore[invalid-argument-type, invalid-assignment, not-subscriptable]
     assert parsed == {  # type: ignore[comparison-overlap]
         "frozenset": frozenset({"a", "b", "c"}),
     }
