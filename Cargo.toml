@@ -73,7 +73,7 @@ authors = [
 categories = ["api-bindings"]
 documentation = "https://github.com/jessekrubin/ry"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.101"
 homepage = "https://ryo3.dev"
 keywords = ["python", "pyo3", "ryo3"]
 license = "MIT OR Apache-2.0"
@@ -306,6 +306,7 @@ codegen-units = 1
 incremental = false
 strip = true
 debug = false
+trim-paths = "object"
 panic = "abort"
 # __FAT_VS_THIN_LTO__?
 # tbd if this ought to be fat or thin, on one hand, 'thin' compiles MUCH faster
