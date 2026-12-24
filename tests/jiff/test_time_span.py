@@ -25,7 +25,7 @@ _TIMESPAN_ONES = ry.timespan(
 
 def test_span_fn_no_positionals_allowed() -> None:
     with pytest.raises(TypeError):
-        ry.timespan(1)  # type: ignore[call-arg]
+        ry.timespan(1)  # type: ignore[call-arg]  # ty: ignore[too-many-positional-arguments]
 
 
 def test_span_dict(subtests: pytest.Subtests) -> None:

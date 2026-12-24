@@ -102,7 +102,7 @@ class TestInstantArithmetic:
     def test_instant_sub_type_error(self) -> None:
         inst = ry.Instant().now()
         with pytest.raises(TypeError):
-            _ = inst - 123  # type: ignore[operator]
+            _ = inst - 123  # type: ignore[operator]  # ty: ignore[unsupported-operator]
 
     @given(dur=st_durations())
     def test_instant_checked_add(self, dur: ry.Duration) -> None:

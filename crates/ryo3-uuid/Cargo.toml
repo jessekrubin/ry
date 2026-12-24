@@ -25,12 +25,12 @@ pydantic = ["serde", "ryo3-pydantic"]
 
 [dependencies]
 pyo3 = { workspace = true, features = ["uuid", "serde"] }
-rand = { workspace = true, optional = false, features = ["std", "std_rng", "sys_rng", "thread_rng"] }
+rand = { workspace = true, features = ["thread_rng"] }
 ryo3-bytes.workspace = true
 ryo3-core.workspace = true
 ryo3-pydantic = { workspace = true, optional = true }
 serde = { workspace = true, optional = true, features = ["derive"] }
-uuid = { workspace = true, features = ["v1", "v3", "v4", "v5", "v6", "v7", "v8", "fast-rng"] }
+uuid = { workspace = true, features = ["v1", "v3", "v4", "v5", "v6", "v7", "v8", "rng-rand"] }
 
 [dev-dependencies]
 serde = { workspace = true, features = ["derive"] }
